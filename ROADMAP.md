@@ -24,7 +24,7 @@ Tests: `npm test` (177 tests) · coverage: `npm run test:coverage`. New server c
 
 ## Phase 4 — Power features
 - [x] **Cast to TV** (server-side): Chromecast via `chromecasts`, DLNA smart TVs via `dlnacasts`; URL resolved from the stored source, remote bar (pause/play/stop). Docker needs `network_mode: host`.
-- [x] Multiview (2/4 tiles, audio follows focus, connection-limit errors shown)
+- [x] Multiview (2/4 tiles, transcodes HEVC like the main player, per-tile controls, focused or all-tiles audio, connection-limit errors shown)
 - [x] Source health in Settings (reachability, latency, expiry, connections, counts, last sync)
 - [x] Parental PIN lock (keywords on names/categories, 1-hour unlock, rate limited)
 - [x] Programme reminders from the guide
