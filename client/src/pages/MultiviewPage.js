@@ -3,8 +3,8 @@
  * Each tile plays through TilePlayer (same probe/transcode/remux pipeline as the
  * main player) and carries the main player's control bar.
  * Audio: "Focused tile" plays one tile's sound; "All tiles" mixes every unmuted tile.
- * Full screen mode: the whole grid goes full screen, edge to edge; the toolbar floats and
- * shows only while the mouse moves. F toggles it, Esc leaves it.
+ * Full screen mode: the whole grid goes full screen; the toolbar slides down only when the
+ * mouse reaches the top edge (or its handle), so it never covers the tiles' own buttons. F toggles it, Esc leaves it.
  * Note: every tile is a separate provider connection (many plans allow only 1-2).
  */
 
@@ -114,6 +114,7 @@ export class MultiviewPage {
                     <span class="mv-screen-mode-exit">${t('exit_fullscreen_mode')}</span>
                 </button>
             </div>
+            <div class="mv-toolbar-handle" aria-hidden="true"></div>
             <div class="mv-grid" id="mv-grid"></div>`;
         document.querySelector('.main-content').appendChild(page);
         this.root = page;
@@ -149,8 +150,9 @@ export class MultiviewPage {
 
     exitScreenMode() {
         if (!this.inScreenMode) return;
-        this.root.classList.remove('mv-screen-mode', 'mv-ui-visible');
+        this.root.classList.remove('mv-screen-mode', 'mv-ui-visible', 'mv-idle');
         clearTimeout(this.screenModeUiTimer);
+        clearTimeout(this.idleTimer);
         if (this.modalHome) {
             this.modalHome.parent.insertBefore(document.getElementById('modal'), this.modalHome.next);
             this.modalHome = null;
@@ -158,19 +160,41 @@ export class MultiviewPage {
         if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     }
 
-    /** Shows the floating toolbar and cursor, then hides them after 3s without movement. */
-    revealScreenModeUi() {
+    /** Top strip (px) that brings the toolbar down; the grid's own padding, above every tile. */
+    static TOOLBAR_REVEAL_ZONE = 10;
+
+    /** Shows the floating toolbar; it hides after `ms` unless the mouse is on it. */
+    revealScreenModeUi(ms = 3000) {
         if (!this.inScreenMode) return;
         this.root.classList.add('mv-ui-visible');
+        this.hideScreenModeUiSoon(ms);
+    }
+
+    hideScreenModeUiSoon(ms) {
         clearTimeout(this.screenModeUiTimer);
         this.screenModeUiTimer = setTimeout(() => {
-            // keep it while the pointer is on the toolbar
             if (!this.root.querySelector('.mv-toolbar:hover')) this.root.classList.remove('mv-ui-visible');
-        }, 3000);
+        }, ms);
+    }
+
+    /** Toolbar at the top edge only; cursor hidden after 3s without movement. */
+    onScreenModeMouseMove(e) {
+        if (!this.inScreenMode) return;
+        this.root.classList.remove('mv-idle');
+        clearTimeout(this.idleTimer);
+        this.idleTimer = setTimeout(() => this.root.classList.add('mv-idle'), 3000);
+
+        const onToolbar = !!e.target.closest?.('.mv-toolbar');
+        if (onToolbar || e.clientY <= MultiviewPage.TOOLBAR_REVEAL_ZONE || e.target.closest?.('.mv-toolbar-handle')) {
+            this.root.classList.add('mv-ui-visible');
+            clearTimeout(this.screenModeUiTimer);
+        } else if (this.root.classList.contains('mv-ui-visible')) {
+            this.hideScreenModeUiSoon(400); // moved away: get out of the tiles' way
+        }
     }
 
     bindScreenMode() {
-        this.root.addEventListener('mousemove', () => this.revealScreenModeUi());
+        this.root.addEventListener('mousemove', (e) => this.onScreenModeMouseMove(e));
         document.addEventListener('fullscreenchange', () => {
             // Esc (or the browser) left full screen: leave full screen mode too, unless a single
             // tile went full screen on top of the grid and just came back.
