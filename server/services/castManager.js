@@ -10,16 +10,32 @@
  * Docker: discovery needs `network_mode: host`.
  */
 const EventEmitter = require('events');
+const dnsPromises = require('dns').promises;
 
 const IDLE_STOP_MS = 10 * 60 * 1000; // stop discovery after 10 min with no requests
+const PLAY_TIMEOUT_MS = 25000;
+const CONTROL_TIMEOUT_MS = 10000;
+
+/** Run a callback-style TV call with a time limit, so an unreachable TV can't hang a request. */
+function withTimeout(run, ms, message) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(Object.assign(new Error(message), { status: 504 })), ms);
+        run((err, value) => {
+            clearTimeout(timer);
+            if (err) reject(Object.assign(err, { status: err.status || 502 }));
+            else resolve(value);
+        });
+    });
+}
 
 class CastManager extends EventEmitter {
     /**
      * @param {object} [backends] - injectable for tests: { chromecast: () => browser, dlna: () => browser }
      *   A browser is an EventEmitter emitting 'update' with players and exposing players[] and update().
      */
-    constructor(backends) {
+    constructor(backends, { lookup } = {}) {
         super();
+        this.lookup = lookup || ((host) => dnsPromises.lookup(host, { family: 4 }));
         this.backends = backends || {
             chromecast: () => require('chromecasts')(),
             dlna: () => require('dlnacasts')()
@@ -71,9 +87,38 @@ class CastManager extends EventEmitter {
 
     addDevice(type, player) {
         if (!player?.name) return;
-        const id = CastManager.deviceId(type, player);
-        this.devices.set(id, { id, name: CastManager.displayName(player.name), type, host: player.host || null, player });
+        if (!player.__nodecast) {
+            // Remember the discovered (often mDNS ".local") name: player.host may later be swapped for the IP
+            player.__nodecast = { host: player.host || null, ip: null };
+            // Cast libraries report connection failures as 'error' events; unhandled, they would crash the server
+            player.on?.('error', (err) => {
+                player.__nodecast.lastError = err;
+                console.warn(`[Cast] ${CastManager.displayName(player.name)}: ${err.code || err.message}`);
+            });
+        }
+        const host = player.__nodecast.host;
+        const id = CastManager.deviceId(type, { host, name: player.name });
+        this.devices.set(id, { id, name: CastManager.displayName(player.name), type, host, player });
         this.emit('devices');
+    }
+
+    /**
+     * Point the player at the TV's IP. Chromecasts are discovered by mDNS name, which Windows
+     * doesn't always resolve; the last good IP is kept so a flaky lookup doesn't break casting.
+     */
+    async ensureReachable(device) {
+        const meta = device.player.__nodecast || {};
+        const host = meta.host || device.player.host;
+        if (!host || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return;
+        try {
+            const { address } = await Promise.race([
+                this.lookup(host),
+                new Promise((_, reject) => setTimeout(() => reject(new Error('lookup timed out')), 4000))
+            ]);
+            meta.ip = address;
+        } catch { /* keep the last known IP */ }
+        if (meta.ip) device.player.host = meta.ip;
+        else throw Object.assign(new Error(`${device.name} isn't reachable. Make sure the TV is on and on the same network.`), { status: 504 });
     }
 
     refresh() {
@@ -109,14 +154,13 @@ class CastManager extends EventEmitter {
             streamType: media.live ? 'LIVE' : 'BUFFERED'
         };
         if (media.poster) opts.images = [media.poster];
-        return new Promise((resolve, reject) => {
-            device.player.play(media.url, opts, (err) => {
-                if (err) return reject(Object.assign(err, { status: 502 }));
+        const unreachable = `${device.name} didn't respond. Make sure the TV is on and on the same network.`;
+        return this.ensureReachable(device)
+            .then(() => withTimeout(cb => device.player.play(media.url, opts, cb), PLAY_TIMEOUT_MS, unreachable))
+            .then(() => {
                 this.sessions.set(deviceId, { title: opts.title, startedAt: Date.now(), url: media.url });
                 this.emit('devices');
-                resolve();
             });
-        });
     }
 
     /** Normalised playback state from the TV. */
@@ -151,13 +195,8 @@ class CastManager extends EventEmitter {
             seek: (cb) => player.seek(Math.max(0, Number(value) || 0), cb)
         };
         if (!actions[action]) return Promise.reject(Object.assign(new Error('Unknown action'), { status: 400 }));
-        return new Promise((resolve, reject) => {
-            actions[action]((err) => {
-                if (err) return reject(Object.assign(err, { status: 502 }));
-                if (action === 'stop') this.sessions.delete(deviceId);
-                resolve();
-            });
-        });
+        if (action === 'stop') this.sessions.delete(deviceId); // stopping must always end our side
+        return withTimeout(cb => actions[action](cb), CONTROL_TIMEOUT_MS, "The TV didn't respond");
     }
 }
 

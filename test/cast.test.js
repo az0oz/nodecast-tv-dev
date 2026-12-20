@@ -194,3 +194,41 @@ test('the cast screen explains what the TV is doing', () => {
     assert.equal(d('IDLE', { seenPlaying: true }).ended, true); // stopped from the TV remote
     assert.equal(d('IDLE', { elapsedMs: 40000 }).ended, true);
 });
+
+test('a TV that errors or never answers cannot crash or hang the server', async () => {
+    const tv = new EventEmitter();
+    Object.assign(tv, { name: 'Smart-TV-Pro-2dc30fa4557529dfcf9a34ace268fad1', host: 'tv-id.local', calls: [] });
+    tv.play = (url, opts, cb) => { tv.calls.push(tv.host); tv.emit('error', Object.assign(new Error('getaddrinfo ENOTFOUND tv-id.local'), { code: 'ENOTFOUND' })); }; // never calls back
+    tv.stop = () => {};
+    let lookups = 0;
+    const m = new CastManager({ chromecast: () => fakeBrowser([tv]) }, {
+        lookup: async () => { lookups++; if (lookups > 1) throw new Error('ENOTFOUND'); return { address: '192.168.0.170' }; }
+    });
+    const [device] = m.list();
+    assert.equal(device.host, 'tv-id.local');
+    // 'error' events are handled (an unhandled one would throw here and crash the process)
+    assert.doesNotThrow(() => tv.emit('error', new Error('boom')));
+
+    const realSetTimeout = global.setTimeout;
+    global.setTimeout = (fn, ms, ...rest) => realSetTimeout(fn, Math.min(ms, 20), ...rest); // fast-forward the time limits
+    try {
+        await assert.rejects(m.play(device.id, { url: 'http://x/1.m3u8', live: true }), /didn't respond/);
+        assert.equal(tv.calls[0], '192.168.0.170'); // connected by IP, not the flaky .local name
+        await assert.rejects(m.play(device.id, { url: 'http://x/1.m3u8', live: true }), /didn't respond/);
+        assert.equal(tv.calls[1], '192.168.0.170'); // second lookup failed: last good IP reused
+        await assert.rejects(m.control(device.id, 'stop'), /didn't respond/);
+        assert.equal(m.list()[0].id, device.id); // id stable after the host swap
+    } finally {
+        global.setTimeout = realSetTimeout;
+        m.stopDiscovery();
+    }
+});
+
+test('a TV that was never resolved reports itself unreachable', async () => {
+    const tv = fakePlayer('Bedroom', 'bedroom.local');
+    const m = new CastManager({ chromecast: () => fakeBrowser([tv]) }, { lookup: async () => { throw new Error('ENOTFOUND'); } });
+    const [device] = m.list();
+    await assert.rejects(m.play(device.id, { url: 'http://x/1.m3u8' }), /isn't reachable/);
+    assert.equal(tv.calls.length, 0);
+    m.stopDiscovery();
+});

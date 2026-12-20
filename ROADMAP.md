@@ -2,7 +2,7 @@
 
 Principle: reuse proven open-source tools before building. Multi-source merging, EPG matching and failover can be delegated to [Dispatcharr](https://dispatcharr.github.io/Dispatcharr-Docs) placed in front of providers.
 
-Tests: `npm test` (191 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
+Tests: `npm test` (193 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
 
 ## Phase 1 — Foundations
 - [x] Remove duplicate/dead routes in `server/routes/proxy.js`
