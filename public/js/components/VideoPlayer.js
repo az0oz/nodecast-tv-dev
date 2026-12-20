@@ -119,6 +119,7 @@ class VideoPlayer {
     getHlsConfig() {
         return {
             enableWorker: true,
+            startFragPrefetch: true,       // Fetch the first fragment while the manifest is parsed (faster zapping)
             // Buffer settings to prevent underruns during background tab throttling
             maxBufferLength: 30,           // Buffer up to 30 seconds of content
             maxMaxBufferLength: 60,        // Absolute max buffer 60 seconds
@@ -433,24 +434,8 @@ class VideoPlayer {
     /**
      * Toggle Picture-in-Picture mode (cross-browser including Safari)
      */
-    async togglePictureInPicture() {
-        try {
-            // Standard PiP API (Chrome, Edge, Firefox)
-            if (document.pictureInPictureElement) {
-                await document.exitPictureInPicture();
-            } else if (document.pictureInPictureEnabled && this.video.readyState >= 2) {
-                await this.video.requestPictureInPicture();
-            }
-            // Safari fallback using webkitPresentationMode
-            else if (typeof this.video.webkitSetPresentationMode === 'function') {
-                const mode = this.video.webkitPresentationMode;
-                this.video.webkitSetPresentationMode(mode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
-            }
-        } catch (err) {
-            if (err.name !== 'NotAllowedError') {
-                console.error('Picture-in-Picture error:', err);
-            }
-        }
+    togglePictureInPicture() {
+        return PlayerCore.togglePictureInPicture(this.video);
     }
 
     /**
@@ -647,6 +632,9 @@ class VideoPlayer {
                 this.zapController = null;
             }
             if (this.playbackGeneration !== playbackGeneration) return;
+            if (this.currentChannel && this.currentChannel.id !== channel.id) {
+                this.previousChannelId = this.currentChannel.id; // Backspace jumps back
+            }
             this.currentChannel = channel;
             let probeInfo = null;
             this.updateTranscodeStatus('hidden');
@@ -963,13 +951,7 @@ class VideoPlayer {
      * Get quality label from video height
      */
     getQualityLabel(height) {
-        if (height >= 2160) return '4K';
-        if (height >= 1440) return '1440p';
-        if (height >= 1080) return '1080p';
-        if (height >= 720) return '720p';
-        if (height >= 480) return '480p';
-        if (height > 0) return `${height}p`;
-        return null;
+        return PlayerCore.qualityLabel(height);
     }
 
     /**
@@ -1225,6 +1207,19 @@ class VideoPlayer {
      */
     handleKeyboard(e) {
         if (document.activeElement.tagName === 'INPUT') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        // Number entry: type a channel number (position in the visible list)
+        if (/^[0-9]$/.test(e.key) && window.app?.currentPage === 'live') {
+            e.preventDefault();
+            this.enterChannelDigit(e.key);
+            return;
+        }
+        if (e.key === 'Backspace' && window.app?.currentPage === 'live' && this.previousChannelId) {
+            e.preventDefault();
+            this.recallPreviousChannel();
+            return;
+        }
 
         switch (e.key) {
             case ' ':
@@ -1288,6 +1283,42 @@ class VideoPlayer {
                 }
                 break;
         }
+    }
+
+    /**
+     * Accumulate digits, then tune after a short pause (like a TV remote)
+     */
+    enterChannelDigit(digit) {
+        this.channelNumberBuffer = ((this.channelNumberBuffer || '') + digit).slice(0, 5);
+        let el = document.getElementById('channel-number-entry');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'channel-number-entry';
+            el.className = 'channel-number-entry';
+            this.video.parentElement?.appendChild(el);
+        }
+        el.textContent = this.channelNumberBuffer;
+        el.classList.remove('hidden');
+        clearTimeout(this.channelNumberTimer);
+        this.channelNumberTimer = setTimeout(() => {
+            const n = parseInt(this.channelNumberBuffer, 10);
+            this.channelNumberBuffer = '';
+            el.classList.add('hidden');
+            const channels = window.app?.channelList?.getVisibleChannels() || [];
+            const target = VideoPlayer.channelForNumber(channels, n);
+            if (target) window.app.channelList.selectChannel({ channelId: target.id });
+        }, 1200);
+    }
+
+    /** 1-based position in the visible list; null if out of range */
+    static channelForNumber(channels, n) {
+        if (!Number.isInteger(n) || n < 1 || n > channels.length) return null;
+        return channels[n - 1];
+    }
+
+    recallPreviousChannel() {
+        const id = this.previousChannelId;
+        if (id && window.app?.channelList) window.app.channelList.selectChannel({ channelId: id });
     }
 
     /**

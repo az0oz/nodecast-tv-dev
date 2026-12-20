@@ -379,13 +379,7 @@ class WatchPage {
      * Get quality label from video height
      */
     getQualityLabel(height) {
-        if (height >= 2160) return '4K';
-        if (height >= 1440) return '1440p';
-        if (height >= 1080) return '1080p';
-        if (height >= 720) return '720p';
-        if (height >= 480) return '480p';
-        if (height > 0) return `${height}p`;
-        return null;
+        return PlayerCore.qualityLabel(height);
     }
 
     /**
@@ -762,24 +756,8 @@ class WatchPage {
         return PlayerFullscreen.toggle(this.video, document.querySelector('.watch-video-section'), document);
     }
 
-    async togglePictureInPicture() {
-        try {
-            // Standard PiP API (Chrome, Edge, Firefox)
-            if (document.pictureInPictureElement) {
-                await document.exitPictureInPicture();
-            } else if (document.pictureInPictureEnabled && this.video.readyState >= 2) {
-                await this.video.requestPictureInPicture();
-            }
-            // Safari fallback using webkitPresentationMode
-            else if (typeof this.video.webkitSetPresentationMode === 'function') {
-                const mode = this.video.webkitPresentationMode;
-                this.video.webkitSetPresentationMode(mode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
-            }
-        } catch (err) {
-            if (err.name !== 'NotAllowedError') {
-                console.error('Picture-in-Picture error:', err);
-            }
-        }
+    togglePictureInPicture() {
+        return PlayerCore.togglePictureInPicture(this.video);
     }
 
     /**

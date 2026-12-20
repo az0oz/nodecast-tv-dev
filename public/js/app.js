@@ -23,6 +23,7 @@ class App {
         this.pages.settings = new SettingsPage(this);
         this.pages.watch = new WatchPage(this);
         this.globalSearch = new GlobalSearch(this);
+        this.attachPlayerCore();
 
         this.init();
     }
@@ -230,6 +231,38 @@ class App {
         });
 
         navbar.appendChild(logoutLink);
+    }
+
+    attachPlayerCore() {
+        if (typeof PlayerCore === 'undefined') return;
+        const live = this.player;
+        PlayerCore.attach(live, {
+            kind: 'live',
+            container: live.video?.parentElement,
+            isActive: () => this.currentPage === 'live',
+            getMeta: () => ({
+                title: live.currentChannel?.name,
+                subtitle: live.currentChannel?.groupTitle,
+                artwork: live.currentChannel?.tvgLogo
+            }),
+            actions: { next: () => live.channelDown(), previous: () => live.channelUp() }
+        });
+        const watch = this.pages.watch;
+        const pip = document.getElementById('watch-pip');
+        PlayerCore.attach(watch, {
+            kind: 'vod',
+            container: watch.video?.parentElement,
+            controls: pip?.parentElement,
+            before: pip,
+            isActive: () => this.currentPage === 'watch',
+            isEpisode: () => watch.content?.type === 'episode' || watch.content?.type === 'series',
+            getMeta: () => ({
+                title: watch.content?.title,
+                subtitle: watch.content?.subtitle,
+                artwork: watch.content?.poster
+            }),
+            actions: { next: () => { if (watch.getNextEpisode?.()) watch.playNextEpisode(); } }
+        });
     }
 
     navigateTo(pageName, replaceHistory = false) {
