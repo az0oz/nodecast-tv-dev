@@ -31,6 +31,9 @@ class App {
     async init() {
         // Check authentication first
         if (!await this.checkAuth()) return;
+        Appearance.init();
+        MiniPlayer.init(this);
+        if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
         // Mobile menu toggle
         const mobileMenuToggle = document.getElementById('mobile-menu-toggle');
@@ -301,6 +304,8 @@ class App {
         if (this.pages[pageName]?.show) {
             this.pages[pageName].show();
         }
+
+        if (typeof MiniPlayer !== 'undefined') MiniPlayer.update(this);
     }
 }
 

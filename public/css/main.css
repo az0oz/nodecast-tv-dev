@@ -195,7 +195,7 @@ h4 {
   font-size: 1.5rem;
   font-weight: 500;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: var(--color-text-primary);
   /* Visual correction: shift text slightly down to align optically with icon center */
   padding-top: 2px;
 }
@@ -4958,3 +4958,101 @@ kbd {
   border-radius: var(--radius-md);
 }
 .channel-number-entry.hidden { display: none; }
+
+/* =====================================================
+   Themes & accents (per-user, set on <html> by Appearance.js)
+   ===================================================== */
+html[data-theme="oled"] {
+  --color-bg-primary: #000000;
+  --color-bg-secondary: #050507;
+  --color-bg-tertiary: #0c0c10;
+  --color-bg-hover: #16161c;
+  --color-bg-active: #1f1f28;
+  --color-border: #1a1a1f;
+  --glass-bg: rgba(0, 0, 0, 0.85);
+}
+html[data-theme="light"] {
+  --color-bg-primary: #f5f5f7;
+  --color-bg-secondary: #ffffff;
+  --color-bg-tertiary: #ececf1;
+  --color-bg-hover: #e3e3ea;
+  --color-bg-active: #d8d8e2;
+  --color-text-primary: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-muted: #71717a;
+  --color-border: #d4d4d8;
+  --color-border-light: #c4c4cc;
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.12);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+html[data-theme="light"] body { color-scheme: light; }
+/* Video surfaces stay dark in every theme */
+html[data-theme="light"] .video-container,
+html[data-theme="light"] .watch-player-container { background: #000; }
+
+html[data-accent="blue"]    { --color-accent: #3b82f6; --color-accent-hover: #60a5fa; --color-accent-dim: rgba(59, 130, 246, 0.2); --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.3); }
+html[data-accent="emerald"] { --color-accent: #10b981; --color-accent-hover: #34d399; --color-accent-dim: rgba(16, 185, 129, 0.2); --shadow-glow: 0 0 20px rgba(16, 185, 129, 0.3); }
+html[data-accent="rose"]    { --color-accent: #f43f5e; --color-accent-hover: #fb7185; --color-accent-dim: rgba(244, 63, 94, 0.2); --shadow-glow: 0 0 20px rgba(244, 63, 94, 0.3); }
+html[data-accent="amber"]   { --color-accent: #f59e0b; --color-accent-hover: #fbbf24; --color-accent-dim: rgba(245, 158, 11, 0.2); --shadow-glow: 0 0 20px rgba(245, 158, 11, 0.3); }
+
+/* =====================================================
+   Mini player (live channel keeps playing while browsing)
+   ===================================================== */
+.mini-player-bar { display: none; }
+body.mini-live #page-live {
+  display: block;
+  position: fixed;
+  z-index: 1500; /* fixed creates a stacking context: lift it above later pages */
+  width: 0;
+  height: 0;
+  visibility: hidden;
+}
+body.mini-live #video-container {
+  visibility: visible;
+  position: fixed;
+  right: var(--space-md);
+  bottom: calc(var(--space-md) + var(--ios-ui-bottom));
+  width: min(360px, 60vw);
+  aspect-ratio: 16 / 9;
+  height: auto;
+  z-index: 1500;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+body.mini-live #video-container > :not(video):not(.mini-player-bar) { display: none !important; }
+body.mini-live #video-container video { width: 100%; height: 100%; object-fit: contain; }
+body.mini-live .mini-player-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  position: absolute;
+  inset: 0 0 auto 0;
+  padding: var(--space-xs) var(--space-sm);
+  background: linear-gradient(rgba(0, 0, 0, 0.75), transparent);
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+body.mini-live #video-container:hover .mini-player-bar,
+body.mini-live #video-container:focus-within .mini-player-bar { opacity: 1; }
+@media (hover: none) { body.mini-live .mini-player-bar { opacity: 1; } }
+.mini-player-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: #fff;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mini-player-btn {
+  width: 28px;
+  height: 28px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.mini-player-btn:hover { background: var(--color-accent); }
