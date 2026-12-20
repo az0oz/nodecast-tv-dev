@@ -22,6 +22,7 @@ class App {
         this.pages.series = new SeriesPage(this);
         this.pages.settings = new SettingsPage(this);
         this.pages.watch = new WatchPage(this);
+        this.pages.multiview = new MultiviewPage(this);
         this.globalSearch = new GlobalSearch(this);
         this.attachPlayerCore();
         if (typeof MetadataEnhancer !== 'undefined') MetadataEnhancer.install(this);
