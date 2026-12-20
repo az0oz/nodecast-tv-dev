@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     ca-certificates \
     gnupg \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && if [ "$TARGETARCH" = "amd64" ]; then \
         DRIVERS="mesa-va-drivers intel-media-va-driver vainfo libmfx1 libmfx-gen1.2"; \
     else \
@@ -41,11 +41,13 @@ WORKDIR /app
 # Copy package files
 COPY package*.json ./
 
-# Install dependencies (better-sqlite3 will build from source using g++ installed above)
-RUN npm ci --only=production
+# Install dependencies, including the build tools for the web client
+# (better-sqlite3 will build from source using g++ installed above)
+RUN npm ci
 
-# Copy application files
+# Copy application files, build the web client into dist/, then drop build-only packages
 COPY . .
+RUN npm run build && npm prune --omit=dev
 
 # Create data and cache directories
 RUN mkdir -p /app/data /app/transcode-cache && chmod 777 /app/transcode-cache
