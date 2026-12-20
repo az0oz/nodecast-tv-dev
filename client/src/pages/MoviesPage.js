@@ -6,6 +6,7 @@
 import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
 import { VodDuration } from '../player/VodDuration.js';
+import { t } from '../core/i18n.js';
 
 export class MoviesPage {
     constructor(app) {
@@ -99,7 +100,7 @@ export class MoviesPage {
             const allSources = await API.sources.getAll();
             this.sources = allSources.filter(s => s.type === 'xtream' && s.enabled);
 
-            this.sourceSelect.innerHTML = '<option value="">All Sources</option>';
+            this.sourceSelect.innerHTML = '<option value="">' + t('all_sources') + '</option>';
             this.sources.forEach(s => {
                 const option = document.createElement('option');
                 option.value = s.id;
@@ -115,7 +116,7 @@ export class MoviesPage {
         try {
             this.categories = [];
             this.hiddenCategoryIds = new Set(); // Track hidden categories
-            this.categorySelect.innerHTML = '<option value="">All Categories</option>';
+            this.categorySelect.innerHTML = '<option value="">' + t('all_categories') + '</option>';
 
             const sourceId = this.sourceSelect.value;
             const sourcesToLoad = sourceId
@@ -215,7 +216,7 @@ export class MoviesPage {
             this.filterAndRender();
         } catch (err) {
             console.error('Error loading movies:', err);
-            this.container.innerHTML = '<div class="empty-state"><p>Error loading movies</p></div>';
+            this.container.innerHTML = '<div class="empty-state"><p>' + t('error_loading_movies') + '</p></div>';
         } finally {
             this.isLoading = false;
         }
@@ -242,7 +243,7 @@ export class MoviesPage {
         this.container.innerHTML = '';
 
         if (this.filteredMovies.length === 0) {
-            this.container.innerHTML = '<div class="empty-state"><p>No movies found</p></div>';
+            this.container.innerHTML = '<div class="empty-state"><p>' + t('no_movies_found') + '</p></div>';
             return;
         }
 
@@ -376,13 +377,13 @@ export class MoviesPage {
             if (isFav) {
                 this.favoriteIds.delete(favKey);
                 btn.classList.remove('active');
-                btn.title = 'Add to Favorites';
+                btn.title = t('add_to_favorites');
                 if (iconSpan) iconSpan.innerHTML = Icons.favoriteOutline;
                 await API.favorites.remove(movie.sourceId, movie.stream_id, 'movie');
             } else {
                 this.favoriteIds.add(favKey);
                 btn.classList.add('active');
-                btn.title = 'Remove from Favorites';
+                btn.title = t('remove_from_favorites');
                 if (iconSpan) iconSpan.innerHTML = Icons.favorite;
                 await API.favorites.add(movie.sourceId, movie.stream_id, 'movie');
             }

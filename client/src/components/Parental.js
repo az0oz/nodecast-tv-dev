@@ -7,6 +7,7 @@
 
 import { API } from '../core/api.js';
 import { escapeHtml } from '../utils/html.js';
+import { t } from '../core/i18n.js';
 
 export const Parental = {
     UNLOCK_MS: 60 * 60 * 1000,
@@ -53,13 +54,13 @@ export const Parental = {
     promptForPin() {
         return new Promise((resolve) => {
             const modal = document.getElementById('modal');
-            document.getElementById('modal-title').textContent = 'Parental lock';
+            document.getElementById('modal-title').textContent = t('parental_lock');
             const body = document.getElementById('modal-body');
             body.innerHTML = `
-                <p>This is locked. Enter the PIN to watch.</p>
+                <p>${t('this_is_locked_enter_the_pin_to_watch')}</p>
                 <input class="form-input parental-pin-input" id="parental-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
                 <p class="hint" id="parental-error"></p>`;
-            document.getElementById('modal-footer').innerHTML = '<button class="btn btn-secondary" id="parental-cancel">Cancel</button><button class="btn btn-primary" id="parental-ok">Unlock</button>';
+            document.getElementById('modal-footer').innerHTML = '<button class="btn btn-secondary" id="parental-cancel">' + t('cancel') + '</button><button class="btn btn-primary" id="parental-ok">' + t('unlock') + '</button>';
             modal.classList.add('active');
             const input = document.getElementById('parental-pin');
             const done = (ok) => {
@@ -93,22 +94,22 @@ export const Parental = {
         section.className = 'settings-section';
         section.id = 'parental-settings';
         section.innerHTML = `
-            <h3>Parental lock</h3>
+            <h3>${t('parental_lock')}</h3>
             <div class="setting-item">
                 <div class="setting-info">
-                    <span class="setting-label">PIN</span>
-                    <span class="setting-hint" id="parental-status">${Parental.state.enabled ? 'On' : 'Off'} · 4-8 digits</span>
+                    <span class="setting-label">${t('pin')}</span>
+                    <span class="setting-hint" id="parental-status">${t('value_4_8_digits', { value: Parental.state.enabled ? t('on') : t('off') })}</span>
                 </div>
                 <div class="setting-actions">
                     <input class="setting-control setting-control-narrow" type="password" inputmode="numeric" id="parental-new-pin" maxlength="8" autocomplete="off" placeholder="${Parental.state.enabled ? 'Change PIN' : 'Set PIN'}">
-                    <button class="btn btn-secondary setting-btn" id="parental-save-pin">Save</button>
-                    <button class="btn btn-secondary setting-btn" id="parental-disable"${Parental.state.enabled ? '' : ' hidden'}>Turn off</button>
+                    <button class="btn btn-secondary setting-btn" id="parental-save-pin">${t('save')}</button>
+                    <button class="btn btn-secondary setting-btn" id="parental-disable"${Parental.state.enabled ? '' : ' hidden'}>${t('turn_off')}</button>
                 </div>
             </div>
             <div class="setting-item">
                 <div class="setting-info">
-                    <span class="setting-label">Locked keywords</span>
-                    <span class="setting-hint">Comma-separated. Matches channel, movie, series and category names</span>
+                    <span class="setting-label">${t('locked_keywords')}</span>
+                    <span class="setting-hint">${t('comma_separated_matches_channel_movie_series')}</span>
                 </div>
                 <input class="setting-control" id="parental-keywords" value="${escapeHtml(Parental.state.keywords)}">
             </div>`;
@@ -116,7 +117,7 @@ export const Parental = {
         const update = async (body) => {
             try {
                 Parental.state = await API.request('PUT', '/parental', body);
-                document.getElementById('parental-status').textContent = `${Parental.state.enabled ? 'On' : 'Off'} · 4-8 digits`;
+                document.getElementById('parental-status').textContent = t('value_4_8_digits', { value: Parental.state.enabled ? t('on') : t('off') });
                 document.getElementById('parental-disable').hidden = !Parental.state.enabled;
                 document.getElementById('parental-new-pin').value = '';
             } catch (err) {

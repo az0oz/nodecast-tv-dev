@@ -10,6 +10,7 @@
  */
 
 import { API } from '../core/api.js';
+import { t } from '../core/i18n.js';
 
 export const PlayerCore = {
     SPEEDS: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
@@ -100,7 +101,7 @@ export const PlayerCore = {
             const s = PlayerCore.collectStats(video, player.hls);
             statsEl.innerHTML = Object.entries(s)
                 .map(([k, v]) => `<div><span>${k}</span><b>${String(v).replace(/[<>&]/g, '')}</b></div>`).join('')
-                || '<div>No stream</div>';
+                || '<div>' + t('no_stream') + '</div>';
         };
         state.toggleStats = (force) => {
             const show = force ?? statsEl.classList.contains('hidden');
@@ -116,7 +117,7 @@ export const PlayerCore = {
         if (opts.kind === 'vod' && opts.controls) {
             const btn = document.createElement('button');
             btn.className = 'watch-btn speed-btn';
-            btn.title = 'Playback speed';
+            btn.title = t('playback_speed');
             const apply = (rate) => {
                 video.defaultPlaybackRate = rate; // survives source reloads
                 video.playbackRate = rate;
@@ -142,7 +143,7 @@ export const PlayerCore = {
         if (opts.kind === 'vod' && opts.container) {
             const skip = document.createElement('button');
             skip.className = 'skip-intro-btn hidden';
-            skip.textContent = 'Skip Intro';
+            skip.textContent = t('skip_intro');
             skip.addEventListener('click', (e) => {
                 e.stopPropagation();
                 video.currentTime = Math.min(video.currentTime + (state.skipSeconds || 85), (video.duration || Infinity) - 1);

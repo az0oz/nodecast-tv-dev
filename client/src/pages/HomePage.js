@@ -4,6 +4,7 @@
  */
 
 import { API } from '../core/api.js';
+import { t } from '../core/i18n.js';
 
 export class HomePage {
     constructor(app) {
@@ -36,19 +37,19 @@ export class HomePage {
             <div class="dashboard-content" id="home-content">
                 <section class="dashboard-section" id="favorite-channels-section">
                     <div class="section-header">
-                        <h2>Favorite Channels</h2>
+                        <h2>${t('favorite_channels')}</h2>
                     </div>
                     <div class="scroll-wrapper">
-                        <button class="scroll-arrow scroll-left" aria-label="Scroll left">
+                        <button class="scroll-arrow scroll-left" aria-label="${t('scroll_left')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
                         </button>
                         <div class="horizontal-scroll channel-tiles" id="favorite-channels-list">
                             <div class="loading-state">
                                 <div class="loading"></div>
-                                <span>Loading favorites...</span>
+                                <span>${t('loading_favorites')}</span>
                             </div>
                         </div>
-                        <button class="scroll-arrow scroll-right" aria-label="Scroll right">
+                        <button class="scroll-arrow scroll-right" aria-label="${t('scroll_right')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
                         </button>
                     </div>
@@ -56,19 +57,19 @@ export class HomePage {
 
                 <section class="dashboard-section" id="continue-watching-section">
                     <div class="section-header">
-                        <h2>Continue Watching</h2>
+                        <h2>${t('continue_watching')}</h2>
                     </div>
                     <div class="scroll-wrapper">
-                        <button class="scroll-arrow scroll-left" aria-label="Scroll left">
+                        <button class="scroll-arrow scroll-left" aria-label="${t('scroll_left')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
                         </button>
                         <div class="horizontal-scroll" id="continue-watching-list">
                             <div class="loading-state">
                                 <div class="loading"></div>
-                                <span>Loading history...</span>
+                                <span>${t('loading_history')}</span>
                             </div>
                         </div>
-                        <button class="scroll-arrow scroll-right" aria-label="Scroll right">
+                        <button class="scroll-arrow scroll-right" aria-label="${t('scroll_right')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
                         </button>
                     </div>
@@ -76,19 +77,19 @@ export class HomePage {
 
                 <section class="dashboard-section">
                     <div class="section-header">
-                        <h2>Recently Added Movies</h2>
+                        <h2>${t('recently_added_movies')}</h2>
                     </div>
                     <div class="scroll-wrapper">
-                        <button class="scroll-arrow scroll-left" aria-label="Scroll left">
+                        <button class="scroll-arrow scroll-left" aria-label="${t('scroll_left')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
                         </button>
                         <div class="horizontal-scroll" id="recent-movies-list">
                             <div class="loading-state">
                                 <div class="loading"></div>
-                                <span>Loading recently added...</span>
+                                <span>${t('loading_recently_added')}</span>
                             </div>
                         </div>
-                        <button class="scroll-arrow scroll-right" aria-label="Scroll right">
+                        <button class="scroll-arrow scroll-right" aria-label="${t('scroll_right')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
                         </button>
                     </div>
@@ -96,19 +97,19 @@ export class HomePage {
 
                 <section class="dashboard-section">
                     <div class="section-header">
-                        <h2>Top Rated Movies</h2>
+                        <h2>${t('top_rated_movies')}</h2>
                     </div>
                     <div class="scroll-wrapper">
-                        <button class="scroll-arrow scroll-left" aria-label="Scroll left">
+                        <button class="scroll-arrow scroll-left" aria-label="${t('scroll_left')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
                         </button>
                         <div class="horizontal-scroll" id="top-movies-list">
                             <div class="loading-state">
                                 <div class="loading"></div>
-                                <span>Loading...</span>
+                                <span>${t('loading')}</span>
                             </div>
                         </div>
-                        <button class="scroll-arrow scroll-right" aria-label="Scroll right">
+                        <button class="scroll-arrow scroll-right" aria-label="${t('scroll_right')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
                         </button>
                     </div>
@@ -116,19 +117,19 @@ export class HomePage {
 
                 <section class="dashboard-section">
                     <div class="section-header">
-                        <h2>Recently Added Series</h2>
+                        <h2>${t('recently_added_series')}</h2>
                     </div>
                     <div class="scroll-wrapper">
-                        <button class="scroll-arrow scroll-left" aria-label="Scroll left">
+                        <button class="scroll-arrow scroll-left" aria-label="${t('scroll_left')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
                         </button>
                         <div class="horizontal-scroll" id="recent-series-list">
                             <div class="loading-state">
                                 <div class="loading"></div>
-                                <span>Loading recently added...</span>
+                                <span>${t('loading_recently_added')}</span>
                             </div>
                         </div>
-                        <button class="scroll-arrow scroll-right" aria-label="Scroll right">
+                        <button class="scroll-arrow scroll-right" aria-label="${t('scroll_right')}">
                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
                         </button>
                     </div>
@@ -224,7 +225,7 @@ export class HomePage {
             const favorites = await API.request('GET', '/favorites?itemType=channel');
 
             if (!favorites || favorites.length === 0) {
-                list.innerHTML = '<div class="empty-state hint">Add channels to favorites from Live TV</div>';
+                list.innerHTML = '<div class="empty-state hint">' + t('add_channels_to_favorites_from_live_tv') + '</div>';
                 return;
             }
 
@@ -249,7 +250,7 @@ export class HomePage {
             }
 
             if (channels.length === 0) {
-                list.innerHTML = '<div class="empty-state hint">Add channels to favorites from Live TV</div>';
+                list.innerHTML = '<div class="empty-state hint">' + t('add_channels_to_favorites_from_live_tv') + '</div>';
                 return;
             }
 
@@ -270,7 +271,7 @@ export class HomePage {
 
         } catch (err) {
             console.error('[Dashboard] Error loading favorite channels:', err);
-            list.innerHTML = '<div class="empty-state hint">Error loading favorites</div>';
+            list.innerHTML = '<div class="empty-state hint">' + t('error_loading_favorites') + '</div>';
         }
     }
 
@@ -378,7 +379,7 @@ export class HomePage {
         try {
             const movies = await API.request('GET', `/channels/recent?type=movie&limit=12${extraQuery}`);
             if (!movies || movies.length === 0) {
-                list.innerHTML = '<div class="empty-state hint">No recently added movies found</div>';
+                list.innerHTML = '<div class="empty-state hint">' + t('no_recently_added_movies_found') + '</div>';
                 return;
             }
 
@@ -407,7 +408,7 @@ export class HomePage {
         try {
             const series = await API.request('GET', '/channels/recent?type=series&limit=12');
             if (!series || series.length === 0) {
-                list.innerHTML = '<div class="empty-state hint">No recently added series found</div>';
+                list.innerHTML = '<div class="empty-state hint">' + t('no_recently_added_series_found') + '</div>';
                 return;
             }
 
@@ -450,8 +451,8 @@ export class HomePage {
                     </div>
                 </div>
                 <div class="card-info">
-                    <div class="card-title" title="${item.name || data.title}">${item.name || data.title || 'Unknown Title'}</div>
-                    <div class="card-subtitle">${data.subtitle || (type === 'movie' ? 'Movie' : 'Series')}</div>
+                    <div class="card-title" title="${item.name || data.title}">${item.name || data.title || t('unknown_title')}</div>
+                    <div class="card-subtitle">${data.subtitle || (type === 'movie' ? t('movie') : t('series_one'))}</div>
                 </div>
             </div>
         `;
@@ -472,8 +473,8 @@ export class HomePage {
                     </div>
                 </div>
                 <div class="card-info">
-                    <div class="card-title" title="${item.name || (data && data.title)}">${item.name || (data && data.title) || 'Unknown Title'}</div>
-                    <div class="card-subtitle">${(data && data.subtitle) || (type === 'movie' ? 'Movie' : 'Series')}</div>
+                    <div class="card-title" title="${item.name || (data && data.title)}">${item.name || (data && data.title) || t('unknown_title')}</div>
+                    <div class="card-subtitle">${(data && data.subtitle) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
                 </div>
             </div>
         `;
@@ -496,7 +497,7 @@ export class HomePage {
                     id: item.item_id,
                     type: type,
                     title: item.name || item.data.title,
-                    subtitle: item.data.subtitle || (type === 'movie' ? 'Movie' : 'Series'),
+                    subtitle: item.data.subtitle || (type === 'movie' ? t('movie') : t('series_one')),
                     poster: item.stream_icon || item.data.poster,
                     sourceId: sourceId,
                     resumeTime: isResume ? item.progress : 0,

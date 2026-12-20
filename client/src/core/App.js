@@ -22,6 +22,7 @@ import { SettingsPage } from '../pages/SettingsPage.js';
 import { WatchPage } from '../pages/WatchPage.js';
 import { LivePlayer } from '../player/LivePlayer.js';
 import { PlayerCore } from '../player/PlayerCore.js';
+import { t } from './i18n.js';
 
 export class App {
     constructor() {
@@ -241,11 +242,12 @@ export class App {
         logoutLink.href = '#';
         logoutLink.className = 'nav-link';
         logoutLink.id = 'logout-btn';
+        logoutLink.title = t('logout');
         logoutLink.innerHTML = `
             <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                 <path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/>
             </svg></span>
-            <span>Logout</span>
+            <span>${t('logout')}</span>
         `;
 
         logoutLink.addEventListener('click', async (e) => {

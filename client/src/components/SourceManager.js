@@ -6,6 +6,7 @@
 import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
 import { escapeHtml } from '../utils/html.js';
+import { dateLocale, t } from '../core/i18n.js';
 
 export class SourceManager {
     constructor() {
@@ -42,7 +43,7 @@ export class SourceManager {
      * @param {Object} options - { title, message, details, proceedText, cancelText }
      * @returns {Promise<boolean>} - Resolves true if user clicks Proceed, false if Cancel
      */
-    showWarningModal({ title, message, details = '', proceedText = 'Proceed', cancelText = 'Cancel' }) {
+    showWarningModal({ title, message, details = '', proceedText = t('proceed'), cancelText = t('cancel') }) {
         return new Promise((resolve) => {
             const modal = document.getElementById('modal');
             const modalTitle = document.getElementById('modal-title');
@@ -117,7 +118,7 @@ export class SourceManager {
         else if (h.status === 'ok') parts.push('Online');
         if (h.latencyMs != null) parts.push(`${h.latencyMs} ms`);
         if (h.maxConnections) parts.push(`${h.activeConnections ?? 0}/${h.maxConnections} connections`);
-        if (h.expiresAt && h.daysLeft >= 7) parts.push(`expires ${new Date(h.expiresAt).toLocaleDateString()}`);
+        if (h.expiresAt && h.daysLeft >= 7) parts.push(t('expires_date', { date: new Date(h.expiresAt).toLocaleDateString(dateLocale()) }));
         const c = h.counts || {};
         if (c.live || c.movie || c.series) parts.push(`${c.live || 0} channels · ${c.movie || 0} movies · ${c.series || 0} series`);
         if (h.lastSync?.at) {
@@ -150,7 +151,7 @@ export class SourceManager {
 
     renderSourceList(container, sources, type) {
         if (sources.length === 0) {
-            container.innerHTML = `<p class="hint">No ${type.toUpperCase()} sources configured</p>`;
+            container.innerHTML = `<p class="hint">${t('no_type_sources_configured', { type: type.toUpperCase() })}</p>`;
             return;
         }
 
@@ -164,13 +165,13 @@ export class SourceManager {
           <div class="source-url">${escapeHtml(source.url)}</div>
         </div>
         <div class="source-actions">
-          <button class="btn btn-sm btn-secondary" data-action="refresh" title="Refresh Data">${Icons.refresh}</button>
-          <button class="btn btn-sm btn-secondary" data-action="test" title="Test Connection">${Icons.link}</button>
-          <button class="btn btn-sm btn-secondary" data-action="toggle" title="${source.enabled ? 'Disable' : 'Enable'}">
+          <button class="btn btn-sm btn-secondary" data-action="refresh" title="${t('refresh_data')}">${Icons.refresh}</button>
+          <button class="btn btn-sm btn-secondary" data-action="test" title="${t('test_connection')}">${Icons.link}</button>
+          <button class="btn btn-sm btn-secondary" data-action="toggle" title="${source.enabled ? t('disable') : t('enable')}">
             ${source.enabled ? Icons.check : Icons.circle}
           </button>
-          <button class="btn btn-sm btn-secondary" data-action="edit" title="Edit">${Icons.settings}</button>
-          <button class="btn btn-sm btn-danger" data-action="delete" title="Delete">${Icons.close}</button>
+          <button class="btn btn-sm btn-secondary" data-action="edit" title="${t('edit')}">${Icons.settings}</button>
+          <button class="btn btn-sm btn-danger" data-action="delete" title="${t('delete')}">${Icons.close}</button>
         </div>
       </div>
     `).join('');
@@ -196,14 +197,14 @@ export class SourceManager {
         const body = document.getElementById('modal-body');
         const footer = document.getElementById('modal-footer');
 
-        const titles = { xtream: 'Add Xtream Connection', m3u: 'Add M3U Playlist', epg: 'Add EPG Source' };
+        const titles = { xtream: t('add_xtream_connection'), m3u: t('add_m3u_playlist'), epg: t('add_epg_source') };
         title.textContent = titles[type];
 
         body.innerHTML = this.getSourceForm(type);
 
         footer.innerHTML = `
-      <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
-      <button class="btn btn-primary" id="modal-save">Add Source</button>
+      <button class="btn btn-secondary" id="modal-cancel">${t('cancel')}</button>
+      <button class="btn btn-primary" id="modal-save">${t('add_source')}</button>
     `;
 
         modal.classList.add('active');
@@ -226,12 +227,12 @@ export class SourceManager {
             const body = document.getElementById('modal-body');
             const footer = document.getElementById('modal-footer');
 
-            title.textContent = `Edit ${type.toUpperCase()} Source`;
+            title.textContent = t('edit_type_source', { type: type.toUpperCase() });
             body.innerHTML = this.getSourceForm(type, source);
 
             footer.innerHTML = `
-        <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
-        <button class="btn btn-primary" id="modal-save">Save Changes</button>
+        <button class="btn btn-secondary" id="modal-cancel">${t('cancel')}</button>
+        <button class="btn btn-primary" id="modal-save">${t('save_changes')}</button>
       `;
 
             modal.classList.add('active');
@@ -250,8 +251,8 @@ export class SourceManager {
     getSourceForm(type, source = {}) {
         const nameField = `
       <div class="form-group">
-        <label for="source-name">Name</label>
-        <input type="text" id="source-name" class="form-input" placeholder="My Source" value="${source.name || ''}">
+        <label for="source-name">${t('name')}</label>
+        <input type="text" id="source-name" class="form-input" placeholder="${t('my_source')}" value="${source.name || ''}">
       </div>
     `;
 
@@ -269,11 +270,11 @@ export class SourceManager {
         ${nameField}
         ${urlField}
         <div class="form-group">
-          <label for="source-username">Username</label>
+          <label for="source-username">${t('username')}</label>
           <input type="text" id="source-username" class="form-input" value="${source.username || ''}">
         </div>
         <div class="form-group">
-          <label for="source-password">Password</label>
+          <label for="source-password">${t('password')}</label>
           <input type="password" id="source-password" class="form-input" 
                  value="${source.password && !source.password.includes('•') ? source.password : ''}">
         </div>
@@ -284,12 +285,12 @@ export class SourceManager {
         <div class="form-group">
             <label class="checkbox-label">
             <input type="checkbox" id="source-zap-before-streaming" ${source.zapBeforeStreaming ? 'checked' : ''}>
-            Zap before streaming (Enigma2/OpenWebif)
+            ${t('zap_before_streaming_enigma2_openwebif')}
             </label>
         </div>
 
         <div class="form-group">
-            <label for="source-zap-delay">Zap delay (ms)</label>
+            <label for="source-zap-delay">${t('zap_delay_ms')}</label>
             <input type="number" id="source-zap-delay" class="form-input"
                 value="${source.zapDelay ?? 1500}" min="0" max="10000" step="100">
         </div>
@@ -310,7 +311,7 @@ export class SourceManager {
         const zapDelay = Number(document.getElementById('source-zap-delay')?.value ?? 1500);
 
         if (!name || !url) {
-            alert('Name and URL are required');
+            alert(t('name_and_url_are_required'));
             return;
         }
 
@@ -321,11 +322,11 @@ export class SourceManager {
                     const estimate = await API.sources.estimateByUrl(url, type);
                     if (estimate.needsWarning) {
                         const proceed = await this.showWarningModal({
-                            title: '⚠️ Large Playlist Warning',
-                            message: `This playlist contains <strong>${estimate.count.toLocaleString()}</strong> channels.`,
+                            title: t('large_playlist_warning'),
+                            message: t('playlist_contains_count_channels', { count: estimate.count.toLocaleString(dateLocale()) }),
                             details: `Syncing may take several minutes and app performance may be impacted with large playlists.<br><br>Consider using a filtered M3U from your provider to include only channels you actually watch.`,
-                            proceedText: 'Proceed Anyway',
-                            cancelText: 'Cancel'
+                            proceedText: t('proceed_anyway'),
+                            cancelText: t('cancel')
                         });
                         if (!proceed) {
                             return; // Don't create the source
@@ -347,7 +348,7 @@ export class SourceManager {
                 await window.app.channelList.loadChannels();
             }
         } catch (err) {
-            alert('Error adding source: ' + err.message);
+            alert(t('error_adding_source') + err.message);
         }
     }
 
@@ -361,7 +362,7 @@ export class SourceManager {
         const password = document.getElementById('source-password')?.value.trim();
 
         if (!name || !url) {
-            alert('Name and URL are required');
+            alert(t('name_and_url_are_required'));
             return;
         }
         try {
@@ -378,7 +379,7 @@ export class SourceManager {
             document.getElementById('modal').classList.remove('active');
             await this.loadSources();
         } catch (err) {
-            alert('Error updating source: ' + err.message);
+            alert(t('error_updating_source') + err.message);
         }
     }
 
@@ -386,7 +387,7 @@ export class SourceManager {
      * Delete source
      */
     async deleteSource(id) {
-        if (!confirm('Are you sure you want to delete this source?')) return;
+        if (!confirm(t('are_you_sure_you_want_to_delete_this_source'))) return;
 
         try {
             await API.sources.delete(id);
@@ -397,7 +398,7 @@ export class SourceManager {
                 await window.app.channelList.loadChannels();
             }
         } catch (err) {
-            alert('Error deleting source: ' + err.message);
+            alert(t('error_deleting_source') + err.message);
         }
     }
 
@@ -409,7 +410,7 @@ export class SourceManager {
             await API.sources.toggle(id);
             await this.loadSources();
         } catch (err) {
-            alert('Error toggling source: ' + err.message);
+            alert(t('error_toggling_source') + err.message);
         }
     }
 
@@ -420,12 +421,12 @@ export class SourceManager {
         try {
             const result = await API.sources.test(id);
             if (result.success) {
-                alert('Connection successful!');
+                alert(t('connection_successful'));
             } else {
-                alert('Connection failed: ' + (result.error || result.message));
+                alert(t('connection_failed') + (result.error || result.message));
             }
         } catch (err) {
-            alert('Connection failed: ' + err.message);
+            alert(t('connection_failed') + err.message);
         }
     }
 
@@ -447,11 +448,11 @@ export class SourceManager {
                     const estimate = await API.sources.estimate(id);
                     if (estimate.needsWarning) {
                         const proceed = await this.showWarningModal({
-                            title: '⚠️ Large Playlist Warning',
-                            message: `This playlist contains <strong>${estimate.count.toLocaleString()}</strong> channels.`,
+                            title: t('large_playlist_warning'),
+                            message: t('playlist_contains_count_channels', { count: estimate.count.toLocaleString(dateLocale()) }),
                             details: `Syncing may take several minutes and app performance may be impacted with large playlists.<br><br>Consider using a filtered M3U from your provider to include only channels you actually watch.`,
-                            proceedText: 'Proceed Anyway',
-                            cancelText: 'Cancel'
+                            proceedText: t('proceed_anyway'),
+                            cancelText: t('cancel')
                         });
                         if (!proceed) {
                             // Reset button state
@@ -506,19 +507,19 @@ export class SourceManager {
                 if (window.app?.epgGuide) {
                     await window.app.epgGuide.loadEpg(true);
                 }
-                alert('EPG data synced & refreshed!');
+                alert(t('epg_data_synced_and_refreshed'));
             } else if (type === 'xtream') {
                 // Re-fetch xtream data by reloading channels
                 if (window.app?.channelList) {
                     await window.app.channelList.loadChannels();
                 }
-                alert('Xtream data synced & refreshed!');
+                alert(t('xtream_data_synced_and_refreshed'));
             } else if (type === 'm3u') {
                 // Re-fetch M3U data by reloading channels
                 if (window.app?.channelList) {
                     await window.app.channelList.loadChannels();
                 }
-                alert('M3U playlist synced & refreshed!');
+                alert(t('m3u_playlist_synced_and_refreshed'));
             }
 
             if (btn) {
@@ -528,7 +529,7 @@ export class SourceManager {
             }
         } catch (err) {
             console.error('Error refreshing source:', err);
-            alert('Refresh failed: ' + err.message);
+            alert(t('refresh_failed') + err.message);
         }
     }
 
@@ -603,7 +604,7 @@ export class SourceManager {
         if (!sourceId) {
             const typeLabel = this.contentType === 'movies' ? 'movie categories' :
                 this.contentType === 'series' ? 'series categories' : 'groups and channels';
-            this.contentTree.innerHTML = `<p class="hint">Select a source to view ${typeLabel}</p>`;
+            this.contentTree.innerHTML = `<p class="hint">${t('select_a_source_to_view_typelabel', { typeLabel })}</p>`;
             return;
         }
 
@@ -626,7 +627,7 @@ export class SourceManager {
             if (!select) return;
 
             // Keep the placeholder option
-            select.innerHTML = '<option value="">Select a source...</option>';
+            select.innerHTML = '<option value="">' + t('select_a_source') + '</option>';
 
             sources.filter(s => s.type === 'xtream' || s.type === 'm3u').forEach(source => {
                 select.innerHTML += `<option value="${source.id}">${source.name} (${source.type})</option>`;
@@ -646,7 +647,7 @@ export class SourceManager {
      * Load content tree for a source
      */
     async loadContentTree(sourceId) {
-        this.contentTree.innerHTML = '<p class="hint">Loading...</p>';
+        this.contentTree.innerHTML = '<p class="hint">' + t('loading') + '</p>';
         this.treeData = { type: 'channels', sourceId, groups: [] };
         this.expandedGroups.clear();
 
@@ -723,7 +724,7 @@ export class SourceManager {
 
         } catch (err) {
             console.error('Error loading content tree:', err);
-            this.contentTree.innerHTML = '<p class="hint" style="color: var(--color-error);">Error loading content</p>';
+            this.contentTree.innerHTML = '<p class="hint" style="color: var(--color-error);">' + t('error_loading_content') + '</p>';
         }
     }
 
@@ -760,7 +761,7 @@ export class SourceManager {
         const groups = this.getFilteredGroups();
 
         if (!groups.length) {
-            const msg = this.searchQuery ? 'No matches found' : 'No content found';
+            const msg = this.searchQuery ? t('no_matches_found') : t('no_content_found');
             this.contentTree.innerHTML = `<p class="hint">${msg}</p>`;
             return;
         }
@@ -870,21 +871,21 @@ export class SourceManager {
      * Load movie categories tree for a source
      */
     async loadMovieCategoriesTree(sourceId) {
-        this.contentTree.innerHTML = '<p class="hint">Loading movie categories...</p>';
+        this.contentTree.innerHTML = '<p class="hint">' + t('loading_movie_categories') + '</p>';
         this.treeData = { type: 'movies', sourceId, groups: [] };
 
         try {
             const source = await API.sources.getById(sourceId);
 
             if (source.type !== 'xtream') {
-                this.contentTree.innerHTML = '<p class="hint">Movie categories are only available for Xtream sources</p>';
+                this.contentTree.innerHTML = '<p class="hint">' + t('movie_categories_are_only_available_for_xtream') + '</p>';
                 return;
             }
 
             const categories = await API.proxy.xtream.vodCategories(sourceId, { includeHidden: true });
 
             if (!categories || categories.length === 0) {
-                this.contentTree.innerHTML = '<p class="hint">No movie categories found</p>';
+                this.contentTree.innerHTML = '<p class="hint">' + t('no_movie_categories_found') + '</p>';
                 return;
             }
 
@@ -919,7 +920,7 @@ export class SourceManager {
 
         } catch (err) {
             console.error('Error loading movie categories:', err);
-            this.contentTree.innerHTML = '<p class="hint" style="color: var(--color-error);">Error loading movie categories</p>';
+            this.contentTree.innerHTML = '<p class="hint" style="color: var(--color-error);">' + t('error_loading_movie_categories') + '</p>';
         }
     }
 
@@ -927,21 +928,21 @@ export class SourceManager {
      * Load series categories tree for a source
      */
     async loadSeriesCategoriesTree(sourceId) {
-        this.contentTree.innerHTML = '<p class="hint">Loading series categories...</p>';
+        this.contentTree.innerHTML = '<p class="hint">' + t('loading_series_categories') + '</p>';
         this.treeData = { type: 'series', sourceId, groups: [] };
 
         try {
             const source = await API.sources.getById(sourceId);
 
             if (source.type !== 'xtream') {
-                this.contentTree.innerHTML = '<p class="hint">Series categories are only available for Xtream sources</p>';
+                this.contentTree.innerHTML = '<p class="hint">' + t('series_categories_are_only_available_for_xtream') + '</p>';
                 return;
             }
 
             const categories = await API.proxy.xtream.seriesCategories(sourceId, { includeHidden: true });
 
             if (!categories || categories.length === 0) {
-                this.contentTree.innerHTML = '<p class="hint">No series categories found</p>';
+                this.contentTree.innerHTML = '<p class="hint">' + t('no_series_categories_found') + '</p>';
                 return;
             }
 
@@ -966,7 +967,7 @@ export class SourceManager {
 
         } catch (err) {
             console.error('Error loading series categories:', err);
-            this.contentTree.innerHTML = '<p class="hint" style="color: var(--color-error);">Error loading series categories</p>';
+            this.contentTree.innerHTML = '<p class="hint" style="color: var(--color-error);">' + t('error_loading_series_categories') + '</p>';
         }
     }
 
@@ -1065,7 +1066,7 @@ export class SourceManager {
         if (hideAllBtn) hideAllBtn.disabled = true;
         if (saveBtn) {
             saveBtn.disabled = true;
-            saveBtn.textContent = visible ? '⏳ Showing all...' : '⏳ Hiding all...';
+            saveBtn.textContent = visible ? t('showing_all') : t('hiding_all');
         }
 
         try {
@@ -1108,18 +1109,18 @@ export class SourceManager {
             this.renderTree();
 
             if (saveBtn) {
-                saveBtn.textContent = '✓ Done!';
+                saveBtn.textContent = t('done');
                 setTimeout(() => {
-                    saveBtn.textContent = '💾 Save Changes';
+                    saveBtn.textContent = t('save_changes_2');
                     saveBtn.disabled = false;
                 }, 1500);
             }
 
         } catch (err) {
             console.error('Error setting all visibility:', err);
-            alert('Failed: ' + err.message);
+            alert(t('failed') + err.message);
             if (saveBtn) {
-                saveBtn.textContent = '💾 Save Changes';
+                saveBtn.textContent = t('save_changes_2');
                 saveBtn.disabled = false;
             }
         } finally {
@@ -1133,14 +1134,14 @@ export class SourceManager {
      */
     async saveContentChanges() {
         if (!this.treeData) {
-            alert('No content loaded to save');
+            alert(t('no_content_loaded_to_save'));
             return;
         }
 
         const saveBtn = document.getElementById('content-save');
         if (saveBtn) {
             saveBtn.disabled = true;
-            saveBtn.textContent = '⏳ Saving...';
+            saveBtn.textContent = t('saving');
         }
 
         try {
@@ -1205,9 +1206,9 @@ export class SourceManager {
             // Check if there are any changes
             if (itemsToShow.length === 0 && itemsToHide.length === 0) {
                 if (saveBtn) {
-                    saveBtn.textContent = 'No changes';
+                    saveBtn.textContent = t('no_changes');
                     setTimeout(() => {
-                        saveBtn.textContent = '💾 Save Changes';
+                        saveBtn.textContent = t('save_changes_2');
                         saveBtn.disabled = false;
                     }, 1500);
                 }
@@ -1278,18 +1279,18 @@ export class SourceManager {
             }
 
             if (saveBtn) {
-                saveBtn.textContent = '✓ Saved!';
+                saveBtn.textContent = t('saved_2');
                 setTimeout(() => {
-                    saveBtn.textContent = '💾 Save Changes';
+                    saveBtn.textContent = t('save_changes_2');
                     saveBtn.disabled = false;
                 }, 1500);
             }
 
         } catch (err) {
             console.error('Error saving content changes:', err);
-            alert('Failed to save changes: ' + err.message);
+            alert(t('failed_to_save_changes') + err.message);
             if (saveBtn) {
-                saveBtn.textContent = '💾 Save Changes';
+                saveBtn.textContent = t('save_changes_2');
                 saveBtn.disabled = false;
             }
         }
@@ -1342,18 +1343,18 @@ export class SourceManager {
                     // The icon is usually SVH in `Icons.refresh`.
                     // We can add a class to the SVG parent or button
                     btn.innerHTML = `<span class="spin">${Icons.refresh}</span>`;
-                    btn.title = "Syncing...";
+                    btn.title = t('syncing');
                 } else if (hasError) {
                     btn.disabled = false;
                     btn.innerHTML = Icons.refresh;
                     btn.classList.remove('syncing');
-                    btn.title = "Sync Failed - Retry";
+                    btn.title = t('sync_failed_retry');
                     // Maybe show error indicator?
                 } else {
                     btn.disabled = false;
                     btn.innerHTML = Icons.refresh;
                     btn.classList.remove('syncing');
-                    btn.title = lastSync ? `Last Sync: ${new Date(lastSync).toLocaleString()}` : "Refresh Data";
+                    btn.title = lastSync ? t('last_sync_time', { time: new Date(lastSync).toLocaleString(dateLocale()) }) : t('refresh_data');
                 }
             }
 

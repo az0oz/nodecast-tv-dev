@@ -2,6 +2,8 @@
  * MiniPlayer - keeps a playing live channel visible in a corner while browsing
  * other pages. Pure CSS repositioning of the existing player (no second stream).
  */
+
+import { t } from '../core/i18n.js';
 export const MiniPlayer = {
     init(app) {
         const container = document.getElementById('video-container');
@@ -11,8 +13,8 @@ export const MiniPlayer = {
         bar.className = 'mini-player-bar';
         bar.innerHTML = `
             <span class="mini-player-title" id="mini-player-title"></span>
-            <button class="mini-player-btn" id="mini-player-expand" title="Back to Live TV">⤢</button>
-            <button class="mini-player-btn" id="mini-player-close" title="Stop">✕</button>`;
+            <button class="mini-player-btn" id="mini-player-expand" title="${t('back_to_live_tv')}">⤢</button>
+            <button class="mini-player-btn" id="mini-player-close" title="${t('stop')}">✕</button>`;
         container.appendChild(bar);
         bar.querySelector('#mini-player-expand').addEventListener('click', (e) => {
             e.stopPropagation();

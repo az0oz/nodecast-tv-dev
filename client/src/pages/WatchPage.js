@@ -12,6 +12,7 @@ import { PlaybackSessions } from '../player/PlaybackSessions.js';
 import { PlayerCore } from '../player/PlayerCore.js';
 import { PlayerFullscreen } from '../player/PlayerFullscreen.js';
 import { VodDuration } from '../player/VodDuration.js';
+import { t } from '../core/i18n.js';
 
 export class WatchPage {
     constructor(app) {
@@ -321,7 +322,7 @@ export class WatchPage {
         const indicator = document.getElementById('now-playing-indicator');
         const textEl = document.getElementById('now-playing-text');
         if (indicator && textEl) {
-            textEl.textContent = title || 'Now Playing';
+            textEl.textContent = title || t('now_playing');
             indicator.classList.remove('hidden');
         }
     }
@@ -355,7 +356,7 @@ export class WatchPage {
             if (error.name !== 'AbortError' && generation === this.playbackGeneration) {
                 this.stopTranscodeSession();
                 console.error('Unable to start playback:', error.message);
-                this.updateTranscodeStatus('error', 'Unable to start playback');
+                this.updateTranscodeStatus('error', t('unable_to_start_playback'));
                 this.loadingSpinner?.classList.remove('show');
             }
             return null;
@@ -452,12 +453,12 @@ export class WatchPage {
                 this.updateQualityBadge();
 
                 if (info.needsTranscode || settings.upscaleEnabled) {
-                    console.log(`[WatchPage] Auto: Using HLS transcode session (${settings.upscaleEnabled ? 'Upscaling' : 'Incompatible audio/video'})`);
+                    console.log(`[WatchPage] Auto: Using HLS transcode session (${settings.upscaleEnabled ? t('upscaling') : 'Incompatible audio/video'})`);
 
                     // Heuristic: If video is h264/compat, copy video. Usage: Audio fix. 
                     // BUT: If upscaling is enabled, we MUST encode.
                     const videoMode = (info.video && info.video.includes('h264') && !settings.upscaleEnabled) ? 'copy' : 'encode';
-                    const statusText = videoMode === 'copy' ? 'Transcoding (Audio)' : (settings.upscaleEnabled ? 'Upscaling' : 'Transcoding (Video)');
+                    const statusText = videoMode === 'copy' ? t('status_transcoding_audio') : (settings.upscaleEnabled ? t('upscaling') : t('status_transcoding_video'));
                     const statusMode = settings.upscaleEnabled ? 'upscaling' : 'transcoding';
 
                     this.updateTranscodeStatus(statusMode, statusText);
@@ -477,7 +478,7 @@ export class WatchPage {
                     return;
                 } else if (info.needsRemux) {
                     console.log('[WatchPage] Auto: Using seekable remux session');
-                    this.updateTranscodeStatus('remuxing', 'Remux (Auto)');
+                    this.updateTranscodeStatus('remuxing', t('status_remux_auto'));
                     await this.playRemuxSession(url, info, program, playbackGeneration);
                     return;
                 }
@@ -493,7 +494,7 @@ export class WatchPage {
         if (this.playbackGeneration !== playbackGeneration) return;
         // Priority 1: Force Video Transcode (Full) or Upscaling
         if (settings.forceVideoTranscode || settings.upscaleEnabled) {
-            const statusText = settings.upscaleEnabled ? 'Upscaling' : 'Transcoding (Video)';
+            const statusText = settings.upscaleEnabled ? t('upscaling') : t('status_transcoding_video');
             const statusMode = settings.upscaleEnabled ? 'upscaling' : 'transcoding';
             console.log(`[WatchPage] ${statusText} enabled. Starting session (encode)...`);
             this.updateTranscodeStatus(statusMode, statusText);
@@ -511,7 +512,7 @@ export class WatchPage {
 
         if (settings.forceTranscode) {
             console.log('[WatchPage] Force Audio Transcode enabled. Starting session (copy)...');
-            this.updateTranscodeStatus('transcoding', 'Transcoding (Audio)');
+            this.updateTranscodeStatus('transcoding', t('status_transcoding_audio'));
 
             // Probe to get video codec for HEVC tag handling
             let videoCodec = 'unknown';
@@ -539,7 +540,7 @@ export class WatchPage {
         // Priority 2: Force Remux for raw TS streams
         if ((settings.forceRemux && isRawTs) || (program !== null && !looksLikeHls)) {
             console.log('[WatchPage] Force Remux enabled');
-            this.updateTranscodeStatus('remuxing', settings.forceRemux ? 'Remux (Force)' : 'Remux (Program)');
+            this.updateTranscodeStatus('remuxing', settings.forceRemux ? t('status_remux_force') : t('status_remux_program'));
             if (!probeInfo) {
                 try {
                     const ua = settings.userAgentPreset === 'custom' ? settings.userAgentCustom : settings.userAgentPreset;
@@ -563,11 +564,11 @@ export class WatchPage {
 
         // Use HLS.js for HLS streams
         if (looksLikeHls && Hls.isSupported()) {
-            this.updateTranscodeStatus('direct', 'Direct HLS');
+            this.updateTranscodeStatus('direct', t('status_direct_hls'));
             this.playHls(finalUrl);
         } else {
             // Direct playback for mp4/mkv/avi
-            this.updateTranscodeStatus('direct', 'Direct Play');
+            this.updateTranscodeStatus('direct', t('status_direct_play'));
             this.getCaptionTracks().useNative({ allowProbe: !looksLikeHls });
             this.video.src = finalUrl;
             this.video.play().catch(e => {
@@ -787,7 +788,7 @@ export class WatchPage {
         }
 
         const showPromptFallback = () => {
-            prompt('Copy this URL:', streamUrl);
+            prompt(t('copy_this_url'), streamUrl);
         };
 
         // navigator.clipboard is only available in secure contexts (HTTPS/localhost)
@@ -796,7 +797,7 @@ export class WatchPage {
                 // Show brief feedback
                 const btn = document.getElementById('watch-copy-url');
                 if (btn) {
-                    btn.textContent = '✓ Copied!';
+                    btn.textContent = t('copied');
                     setTimeout(() => {
                         btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> Copy Stream URL`;
                     }, 1500);
@@ -1088,7 +1089,7 @@ export class WatchPage {
 
         // Update play button text
         if (this.playBtnText) {
-            this.playBtnText.textContent = 'Play';
+            this.playBtnText.textContent = t('play');
         }
     }
 
@@ -1233,7 +1234,7 @@ export class WatchPage {
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                             <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                         </svg>
-                        <span class="watch-season-name">Season ${seasonNum}</span>
+                        <span class="watch-season-name">${t('season_seasonnum', { seasonNum })}</span>
                         <span class="watch-season-count">${episodes.length} episodes</span>
                     </div>
                     <div class="watch-episode-list">

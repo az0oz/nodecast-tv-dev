@@ -1,3 +1,5 @@
+import { t } from '../core/i18n.js';
+
 /** Subtitle choices belong to the current source, not the browser's lifetime track list. */
 export class CaptionTracks {
     constructor(video, onChange = () => {}) {
@@ -326,7 +328,7 @@ export class CaptionTracks {
             };
             list.appendChild(button);
         };
-        append('Off', !choices.some(choice => choice.active), () => this.off());
+        append(t('off'), !choices.some(choice => choice.active), () => this.off());
         for (const choice of choices) append(choice.label, choice.active, choice.select);
     }
 }

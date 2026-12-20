@@ -9,6 +9,7 @@ import Hls from 'hls.js';
 import { API } from '../core/api.js';
 import { PlaybackProbe } from './PlaybackProbe.js';
 import { PlaybackSessions } from './PlaybackSessions.js';
+import { t } from '../core/i18n.js';
 
 export class TilePlayer {
     /**
@@ -35,7 +36,7 @@ export class TilePlayer {
         if ([401, 403, 404, 406, 429, 458, 509].includes(code)) {
             return `Provider refused (${code}) - connection limit reached?`;
         }
-        return data?.fatal ? (code ? `Stream error ${code}` : 'Stream error') : '';
+        return data?.fatal ? (code ? t('stream_error_code', { code }) : t('stream_error')) : '';
     }
 
     /**
@@ -64,10 +65,10 @@ export class TilePlayer {
 
     static statusFor(plan) {
         if (plan.mode === 'transcode') {
-            return plan.videoMode === 'copy' ? ['transcoding', 'Transcoding (Audio)'] : ['transcoding', 'Transcoding (Video)'];
+            return plan.videoMode === 'copy' ? ['transcoding', t('status_transcoding_audio')] : ['transcoding', t('status_transcoding_video')];
         }
-        if (plan.mode === 'remux') return ['remuxing', 'Remux'];
-        return ['direct', 'Direct'];
+        if (plan.mode === 'remux') return ['remuxing', t('status_remux')];
+        return ['direct', t('direct')];
     }
 
     static remuxUrl(url, info, program = null) {

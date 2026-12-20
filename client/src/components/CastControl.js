@@ -9,6 +9,7 @@
 
 import { API } from '../core/api.js';
 import { escapeHtml } from '../utils/html.js';
+import { t } from '../core/i18n.js';
 
 export const CastControl = {
     active: null, // { deviceId, name, kind, media, state, volume, startedAt, seenPlaying }
@@ -49,23 +50,23 @@ export const CastControl = {
      */
     describeStatus(status, { elapsedMs = 0, seenPlaying = false } = {}) {
         const state = String(status?.state || 'UNKNOWN').toUpperCase();
-        if (state === 'PLAYING') return { text: 'Playing on TV', playing: true };
-        if (state === 'PAUSED') return { text: 'Paused', playing: false };
-        if (state === 'BUFFERING') return { text: seenPlaying ? 'Buffering…' : 'Starting on TV…', playing: true };
+        if (state === 'PLAYING') return { text: t('playing_on_tv'), playing: true };
+        if (state === 'PAUSED') return { text: t('paused'), playing: false };
+        if (state === 'BUFFERING') return { text: seenPlaying ? t('buffering') : t('starting_on_tv'), playing: true };
         if (state === 'IDLE') {
-            if (status.idleReason === 'ERROR') return { text: "The TV couldn't play this stream", playing: false, failed: true };
+            if (status.idleReason === 'ERROR') return { text: t('the_tv_couldn_t_play_this_stream'), playing: false, failed: true };
             // The receiver is briefly idle while it loads; only treat idle as "stopped" once it has played or after a while
-            if (seenPlaying || elapsedMs > 30000) return { text: 'Stopped on the TV', playing: false, ended: true };
-            return { text: 'Starting on TV…', playing: true };
+            if (seenPlaying || elapsedMs > 30000) return { text: t('stopped_on_the_tv'), playing: false, ended: true };
+            return { text: t('starting_on_tv'), playing: true };
         }
-        return { text: seenPlaying ? 'Playing on TV' : 'Starting on TV…', playing: true };
+        return { text: seenPlaying ? t('playing_on_tv') : t('starting_on_tv'), playing: true };
     },
 
     addButton(kind, player, controls, before) {
         if (!controls) return;
         const btn = document.createElement('button');
         btn.className = 'watch-btn cast-btn';
-        btn.title = 'Cast to TV';
+        btn.title = t('cast_to_tv');
         btn.innerHTML = CastControl.icon('cast');
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -82,8 +83,8 @@ export const CastControl = {
         const modal = document.getElementById('modal');
         const body = document.getElementById('modal-body');
         const footer = document.getElementById('modal-footer');
-        document.getElementById('modal-title').textContent = 'Cast to TV';
-        footer.innerHTML = '<button class="btn btn-ghost" id="cast-refresh">Search again</button><button class="btn btn-secondary" id="modal-close">Close</button>';
+        document.getElementById('modal-title').textContent = t('cast_to_tv');
+        footer.innerHTML = '<button class="btn btn-ghost" id="cast-refresh">' + t('search_again') + '</button><button class="btn btn-secondary" id="modal-close">' + t('close') + '</button>';
         modal.classList.add('active');
         let timer = null;
         const close = () => { modal.classList.remove('active'); clearInterval(timer); };
@@ -91,7 +92,7 @@ export const CastControl = {
         modal.querySelector('.modal-close').onclick = close;
 
         if (!media) {
-            body.innerHTML = '<p class="hint">Play a channel or video first, then cast it.</p>';
+            body.innerHTML = '<p class="hint">' + t('play_a_channel_or_video_first_then_cast_it') + '</p>';
             return;
         }
 
@@ -102,22 +103,22 @@ export const CastControl = {
             try {
                 devices = await API.request('GET', '/cast/devices');
             } catch (err) {
-                body.innerHTML = `<p class="hint">Casting unavailable: ${escapeHtml(err.message)}</p>`;
+                body.innerHTML = `<p class="hint">${t('casting_unavailable_value', { value: escapeHtml(err.message) })}</p>`;
                 return;
             }
             if (busy) return;
-            body.innerHTML = `<p class="cast-picker-what">${CastControl.icon('cast')} <span>${escapeHtml(media.title || 'Current stream')}</span></p>` + (devices.length
+            body.innerHTML = `<p class="cast-picker-what">${CastControl.icon('cast')} <span>${escapeHtml(media.title || t('current_stream'))}</span></p>` + (devices.length
                 ? `<div class="cast-devices">${devices.map(d => `
                     <button class="cast-device${CastControl.active?.deviceId === d.id ? ' current' : ''}" data-id="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}">
                         <span class="cast-device-name">${escapeHtml(d.name)}</span>
                         <span class="cast-device-type">${d.type === 'chromecast' ? 'Chromecast / Google TV' : 'Smart TV (DLNA)'}${CastControl.active?.deviceId === d.id ? ' · casting now' : ''}</span>
                     </button>`).join('')}</div>`
-                : '<p class="hint">Looking for TVs on your network… Make sure the TV is on and on the same network. In Docker, use <code>network_mode: host</code>.</p>');
+                : '<p class="hint">' + t('looking_for_tvs_on_your_network_make_sure_the') + ' <code>' + t('network_mode_host') + '</code>.</p>');
             body.querySelectorAll('.cast-device').forEach(el => el.addEventListener('click', async () => {
                 busy = true;
                 body.querySelectorAll('.cast-device').forEach(b => { b.disabled = true; });
                 el.classList.add('connecting');
-                el.querySelector('.cast-device-type').textContent = 'Preparing the stream for the TV… (up to 20 s)';
+                el.querySelector('.cast-device-type').textContent = t('preparing_the_stream_for_the_tv_up_to_20_s');
                 try {
                     await CastControl.startCast({ deviceId: el.dataset.id, name: el.dataset.name, kind, media, player });
                     close();
@@ -125,7 +126,7 @@ export const CastControl = {
                     busy = false;
                     body.querySelectorAll('.cast-device').forEach(b => { b.disabled = false; });
                     el.classList.remove('connecting');
-                    el.querySelector('.cast-device-type').textContent = `Couldn't cast: ${err.message}`;
+                    el.querySelector('.cast-device-type').textContent = t('couldn_t_cast_message', { message: err.message });
                 }
             }));
         };
@@ -133,7 +134,7 @@ export const CastControl = {
             await API.request('POST', '/cast/refresh').catch(() => {});
             setTimeout(render, 1500);
         };
-        body.innerHTML = '<p class="hint">Searching for TVs…</p>';
+        body.innerHTML = '<p class="hint">' + t('searching_for_tvs') + '</p>';
         await render();
         timer = setInterval(() => { if (modal.classList.contains('active')) render(); else clearInterval(timer); }, 4000);
     },
@@ -160,13 +161,13 @@ export const CastControl = {
         a.media = media;
         a.startedAt = Date.now();
         a.seenPlaying = false;
-        a.status = { text: 'Switching channel…', playing: true };
+        a.status = { text: t('switching_channel'), playing: true };
         CastControl.saveState();
         CastControl.render();
         try {
             await API.request('POST', '/cast/play', { deviceId: a.deviceId, ...media });
         } catch (err) {
-            a.status = { text: `Couldn't switch: ${err.message}`, playing: false, failed: true };
+            a.status = { text: t('couldn_t_switch_message', { message: err.message }), playing: false, failed: true };
             CastControl.render();
         }
     },
@@ -211,7 +212,7 @@ export const CastControl = {
             if (typeof status.volume === 'number') a.volume = status.volume;
             if (a.status.ended) return CastControl.endCast();
         } catch {
-            a.status = { text: 'TV not reachable', playing: false, failed: true };
+            a.status = { text: t('tv_not_reachable'), playing: false, failed: true };
         }
         CastControl.render();
         CastControl.pollTimer = setTimeout(() => CastControl.pollStatus(), 3000);
@@ -238,10 +239,10 @@ export const CastControl = {
         return `
             <div class="cast-controls">
                 ${failed
-                    ? '<button class="btn btn-primary btn-sm" data-cast="retry">Try again</button>'
-                    : `<button class="watch-btn watch-btn-lg" data-cast="${playing ? 'pause' : 'resume'}" title="${playing ? 'Pause' : 'Play'}">${CastControl.icon(playing ? 'pause' : 'play')}</button>`}
-                <input type="range" class="watch-volume" data-cast="volume" min="0" max="100" value="${volume}" aria-label="TV volume" title="TV volume">
-                <button class="btn btn-secondary btn-sm" data-cast="stop">${CastControl.icon('stop')} Stop casting</button>
+                    ? '<button class="btn btn-primary btn-sm" data-cast="retry">' + t('try_again') + '</button>'
+                    : `<button class="watch-btn watch-btn-lg" data-cast="${playing ? 'pause' : 'resume'}" title="${playing ? t('pause') : t('play')}">${CastControl.icon(playing ? 'pause' : 'play')}</button>`}
+                <input type="range" class="watch-volume" data-cast="volume" min="0" max="100" value="${volume}" aria-label="${t('tv_volume')}" title="${t('tv_volume')}">
+                <button class="btn btn-secondary btn-sm" data-cast="stop">${t('value_stop_casting', { value: CastControl.icon('stop') })}</button>
             </div>`;
     },
 
@@ -268,7 +269,7 @@ export const CastControl = {
         const a = CastControl.active;
         CastControl.buttons.forEach(b => {
             b.classList.toggle('active', !!a);
-            b.title = a ? `Casting to ${a.name}` : 'Cast to TV';
+            b.title = a ? t('casting_to_name', { name: a.name }) : t('cast_to_tv');
         });
 
         // In-player screen
@@ -280,11 +281,11 @@ export const CastControl = {
                 screen.className = 'cast-screen';
                 screen.innerHTML = `
                     <div class="cast-screen-icon">${CastControl.icon('cast')}</div>
-                    <div class="cast-screen-device">Playing on <b>${escapeHtml(a.name)}</b></div>
+                    <div class="cast-screen-device">${t('playing_on')} <b>${escapeHtml(a.name)}</b></div>
                     <div class="cast-screen-title">${escapeHtml(a.media.title || '')}</div>
                     <div class="cast-screen-state${a.status?.failed ? ' failed' : ''}">${escapeHtml(a.status?.text || 'Starting on TV…')}</div>
                     ${CastControl.controlsHtml(a)}
-                    ${a.kind === 'live' ? '<p class="cast-screen-hint">Pick another channel to switch the TV to it.</p>' : ''}`;
+                    ${a.kind === 'live' ? '<p class="cast-screen-hint">' + t('pick_another_channel_to_switch_the_tv_to_it') + '</p>' : ''}`;
                 screen.addEventListener('click', e => e.stopPropagation());
                 screen.addEventListener('dblclick', e => e.stopPropagation());
                 container.appendChild(screen);
@@ -310,8 +311,8 @@ export const CastControl = {
         bar.innerHTML = `
             <span class="cast-bar-icon">${CastControl.icon('cast')}</span>
             <span class="cast-bar-text"><b>${escapeHtml(a.media.title || '')}</b> · ${escapeHtml(a.name)} · <span class="cast-bar-state">${escapeHtml(a.status?.text || 'Starting on TV…')}</span></span>
-            <button class="watch-btn" data-cast="${playing ? 'pause' : 'resume'}" title="${playing ? 'Pause' : 'Play'}">${CastControl.icon(playing ? 'pause' : 'play')}</button>
-            <button class="watch-btn" data-cast="stop" title="Stop casting">${CastControl.icon('stop')}</button>`;
+            <button class="watch-btn" data-cast="${playing ? 'pause' : 'resume'}" title="${playing ? t('pause') : t('play')}">${CastControl.icon(playing ? 'pause' : 'play')}</button>
+            <button class="watch-btn" data-cast="stop" title="${t('stop_casting')}">${CastControl.icon('stop')}</button>`;
         bar.classList.remove('hidden');
         CastControl.bindControls(bar);
     },

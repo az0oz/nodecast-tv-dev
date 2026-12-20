@@ -6,6 +6,7 @@
 import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
 import { VodDuration } from '../player/VodDuration.js';
+import { t } from '../core/i18n.js';
 
 export class SeriesPage {
     constructor(app) {
@@ -111,7 +112,7 @@ export class SeriesPage {
             const allSources = await API.sources.getAll();
             this.sources = allSources.filter(s => s.type === 'xtream' && s.enabled);
 
-            this.sourceSelect.innerHTML = '<option value="">All Sources</option>';
+            this.sourceSelect.innerHTML = '<option value="">' + t('all_sources') + '</option>';
             this.sources.forEach(s => {
                 const option = document.createElement('option');
                 option.value = s.id;
@@ -127,7 +128,7 @@ export class SeriesPage {
         try {
             this.categories = [];
             this.hiddenCategoryIds = new Set();
-            this.categorySelect.innerHTML = '<option value="">All Categories</option>';
+            this.categorySelect.innerHTML = '<option value="">' + t('all_categories') + '</option>';
 
             const sourceId = this.sourceSelect.value;
             const sourcesToLoad = sourceId
@@ -227,7 +228,7 @@ export class SeriesPage {
             this.filterAndRender();
         } catch (err) {
             console.error('Error loading series:', err);
-            this.container.innerHTML = '<div class="empty-state"><p>Error loading series</p></div>';
+            this.container.innerHTML = '<div class="empty-state"><p>' + t('error_loading_series') + '</p></div>';
         } finally {
             this.isLoading = false;
         }
@@ -254,7 +255,7 @@ export class SeriesPage {
         this.container.innerHTML = '';
 
         if (this.filteredSeries.length === 0) {
-            this.container.innerHTML = '<div class="empty-state"><p>No series found</p></div>';
+            this.container.innerHTML = '<div class="empty-state"><p>' + t('no_series_found') + '</p></div>';
             return;
         }
 
@@ -366,7 +367,7 @@ export class SeriesPage {
             const info = await API.proxy.xtream.seriesInfo(series.sourceId, series.series_id);
 
             if (!info || !info.episodes) {
-                this.seasonsContainer.innerHTML = '<p class="hint">No episodes found</p>';
+                this.seasonsContainer.innerHTML = '<p class="hint">' + t('no_episodes_found') + '</p>';
                 return;
             }
 
@@ -383,7 +384,7 @@ export class SeriesPage {
                 <div class="season-group">
                     <div class="season-header">
                         <span class="season-expander">${Icons.chevronDown}</span>
-                        <span class="season-name">Season ${seasonNum} (${episodes.length} episodes)</span>
+                        <span class="season-name">${t('season_seasonnum_count_episodes', { seasonNum, count: episodes.length })}</span>
                     </div>
                     <div class="episode-list">
                         ${episodes.map(ep => `
@@ -412,7 +413,7 @@ export class SeriesPage {
 
         } catch (err) {
             console.error('Error loading series info:', err);
-            this.seasonsContainer.innerHTML = '<p class="hint" style="color: var(--color-error);">Error loading episodes</p>';
+            this.seasonsContainer.innerHTML = '<p class="hint" style="color: var(--color-error);">' + t('error_loading_episodes') + '</p>';
         }
     }
 
@@ -480,13 +481,13 @@ export class SeriesPage {
             if (isFav) {
                 this.favoriteIds.delete(favKey);
                 btn.classList.remove('active');
-                btn.title = 'Add to Favorites';
+                btn.title = t('add_to_favorites');
                 if (iconSpan) iconSpan.innerHTML = Icons.favoriteOutline;
                 await API.favorites.remove(series.sourceId, series.series_id, 'series');
             } else {
                 this.favoriteIds.add(favKey);
                 btn.classList.add('active');
-                btn.title = 'Remove from Favorites';
+                btn.title = t('remove_from_favorites');
                 if (iconSpan) iconSpan.innerHTML = Icons.favorite;
                 await API.favorites.add(series.sourceId, series.series_id, 'series');
             }

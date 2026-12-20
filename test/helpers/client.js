@@ -44,6 +44,17 @@ function clientModule(rel) {
 const PURE = (file) => file.includes(`${path.sep}utils${path.sep}`) || file.startsWith(path.join(ROOT, 'shared'));
 const IMPORT = /^import\s+(?:([\w$]+)|\{([^}]*)\})\s+from\s+'([^']+)';?\s*$/gm;
 
+/** English-only stand-in for core/i18n.js (i18next is not loaded in sandboxes). */
+const I18N_STUB = `const __en = ${fs.readFileSync(path.join(ROOT, 'client', 'src', 'locales', 'en.json'), 'utf8')};
+const t = (key, vars = {}) => String(__en[key] ?? key).replace(/\\{\\{(\\w+)\\}\\}/g, (m, name) => vars[name] ?? '');
+const dateLocale = () => undefined;
+const LANGUAGES = { auto: 'auto', en: 'English', ar: 'العربية' };
+const savedLanguageChoice = () => 'auto';
+const setLanguageChoice = () => false;
+const translatePage = () => {};
+const currentLanguage = () => 'en';
+const isRtl = () => false;`;
+
 /** Module code as a function body: imports removed (pure ones inlined), export keywords dropped. */
 function moduleBody(file, seen) {
     let src = fs.readFileSync(file, 'utf8');
@@ -51,6 +62,10 @@ function moduleBody(file, seen) {
     src = src.replace(IMPORT, (line, def, named, spec) => {
         if (!spec.startsWith('.')) return '';
         const dep = path.resolve(path.dirname(file), spec);
+        if (dep.endsWith(path.join('core', 'i18n.js'))) {
+            if (!seen.has(dep)) { seen.add(dep); inlined.push(I18N_STUB); }
+            return '';
+        }
         if (PURE(dep) && !seen.has(dep)) {
             seen.add(dep);
             inlined.push(moduleBody(dep, seen).code);

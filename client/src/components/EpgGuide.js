@@ -10,6 +10,7 @@ import { escapeHtml } from '../utils/html.js';
 import { proxiedImageUrl } from '../utils/imageUrl.js';
 import { debounce } from '../utils/timing.js';
 import { EpgMatch } from '../../../shared/epgMatch.js';
+import { dateLocale, t } from '../core/i18n.js';
 
 export class EpgGuide {
     constructor() {
@@ -180,7 +181,7 @@ export class EpgGuide {
             console.error('Error loading EPG:', err);
             this.container.innerHTML = `
         <div class="empty-state">
-          <p>Error loading EPG</p>
+          <p>${t('error_loading_epg')}</p>
           <p class="hint">${err.message}</p>
         </div>
       `;
@@ -375,8 +376,8 @@ export class EpgGuide {
         if (playableChannels.length === 0) {
             this.container.innerHTML = `
                 <div class="empty-state">
-                    <p>No visible channels available</p>
-                    <p class="hint">Check your content settings or add a source</p>
+                    <p>${t('no_visible_channels_available')}</p>
+                    <p class="hint">${t('check_your_content_settings_or_add_a_source')}</p>
                 </div>
             `;
             return;
@@ -403,11 +404,11 @@ export class EpgGuide {
             let optionsHtml = '';
 
             if (hasFavorites) {
-                optionsHtml += `<option value="Favorites" ${currentValue === 'Favorites' ? 'selected' : ''}>Favorites</option>`;
+                optionsHtml += `<option value="Favorites" ${currentValue === 'Favorites' ? 'selected' : ''}>${t('favorites')}</option>`;
             }
 
-            optionsHtml += `<option value="" ${currentValue === '' ? 'selected' : ''}>All Groups</option>`;
-            optionsHtml += groups.map(g => `<option value="${g}" ${g === currentValue ? 'selected' : ''}>${g}</option>`).join('');
+            optionsHtml += `<option value="" ${currentValue === '' ? 'selected' : ''}>${t('all_groups')}</option>`;
+            optionsHtml += groups.map(g => `<option value="${g}" ${g === currentValue ? 'selected' : ''}>${g === 'Uncategorized' ? t('uncategorized') : g}</option>`).join('');
 
             this.groupSelect.innerHTML = optionsHtml;
         } else if (this.groupSelect) {
@@ -451,7 +452,7 @@ export class EpgGuide {
             <div class="epg-time-slots">
               ${timeSlots.map(slot => `
                 <div class="epg-time-slot" style="width: ${30 * this.pixelsPerMinute}px;">
-                  ${slot.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  ${slot.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
                 </div>
               `).join('')}
             </div>
@@ -678,11 +679,11 @@ export class EpgGuide {
                 if (isNowFavorite) {
                     btn.classList.add('active');
                     btn.innerHTML = Icons.favorite;
-                    btn.title = 'Remove from Favorites';
+                    btn.title = t('remove_from_favorites');
                 } else {
                     btn.classList.remove('active');
                     btn.innerHTML = Icons.favoriteOutline;
-                    btn.title = 'Add to Favorites';
+                    btn.title = t('add_to_favorites');
                 }
             }
         });
@@ -720,11 +721,11 @@ export class EpgGuide {
                     if (wasFavorite) {
                         btn.classList.add('active');
                         btn.innerHTML = Icons.favorite;
-                        btn.title = 'Remove from Favorites';
+                        btn.title = t('remove_from_favorites');
                     } else {
                         btn.classList.remove('active');
                         btn.innerHTML = Icons.favoriteOutline;
-                        btn.title = 'Add to Favorites';
+                        btn.title = t('add_to_favorites');
                     }
                 }
             });
@@ -761,11 +762,11 @@ export class EpgGuide {
                 if (isFavorite) {
                     btn.classList.add('active');
                     btn.innerHTML = Icons.favorite;
-                    btn.title = 'Remove from Favorites';
+                    btn.title = t('remove_from_favorites');
                 } else {
                     btn.classList.remove('active');
                     btn.innerHTML = Icons.favoriteOutline;
-                    btn.title = 'Add to Favorites';
+                    btn.title = t('add_to_favorites');
                 }
             }
         });
@@ -795,7 +796,7 @@ export class EpgGuide {
     renderProgrammes(programmes, startTime, endTime) {
         if (programmes.length === 0) {
             const width = (endTime - startTime) / 60000 * this.pixelsPerMinute;
-            return `<div class="epg-program" style="width: ${width}px;"><span class="epg-program-title">No data</span></div>`;
+            return `<div class="epg-program" style="width: ${width}px;"><span class="epg-program-title">${t('no_data')}</span></div>`;
         }
 
         const now = new Date();
@@ -822,9 +823,9 @@ export class EpgGuide {
              data-description="${prog.description || ''}"
              data-start="${prog.start}"
              data-stop="${prog.stop}">
-          <div class="epg-program-title">${prog.title || 'Unknown'}</div>
+          <div class="epg-program-title">${prog.title || t('unknown')}</div>
           <div class="epg-program-time">
-            ${new Date(prog.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            ${new Date(prog.start).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
           </div>
         </div>
       `;
@@ -844,11 +845,11 @@ export class EpgGuide {
         tomorrow.setDate(tomorrow.getDate() + 1);
 
         if (date.toDateString() === today.toDateString()) {
-            this.dateDisplay.textContent = 'Today';
+            this.dateDisplay.textContent = t('today');
         } else if (date.toDateString() === tomorrow.toDateString()) {
-            this.dateDisplay.textContent = 'Tomorrow';
+            this.dateDisplay.textContent = t('tomorrow');
         } else {
-            this.dateDisplay.textContent = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+            this.dateDisplay.textContent = date.toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
         }
     }
 
@@ -888,7 +889,7 @@ export class EpgGuide {
         const body = document.getElementById('modal-body');
         const footer = document.getElementById('modal-footer');
 
-        title.textContent = data.title || 'Program Details';
+        title.textContent = data.title || t('program_details');
 
         const start = new Date(data.start);
         const stop = new Date(data.stop);
@@ -896,18 +897,18 @@ export class EpgGuide {
         const mode = EpgGuide.catchupMode(channel, start.getTime(), stop.getTime());
 
         body.innerHTML = `
-      <p><strong>Time:</strong> ${start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${stop.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
-      ${channel ? `<p><strong>Channel:</strong> ${escapeHtml(channel.name)}</p>` : ''}
-      <p><strong>Description:</strong></p>
-      <p>${escapeHtml(data.description) || 'No description available'}</p>
+      <p><strong>${t('time')}</strong> ${start.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })} - ${stop.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}</p>
+      ${channel ? `<p><strong>${t('channel')}</strong> ${escapeHtml(channel.name)}</p>` : ''}
+      <p><strong>${t('description')}</strong></p>
+      <p>${escapeHtml(data.description) || t('no_description_available')}</p>
     `;
 
-        const label = { replay: 'Replay', startover: 'Watch from start' }[mode];
+        const label = { replay: t('replay'), startover: t('watch_from_start') }[mode];
         const canRemind = channel && start.getTime() > Date.now();
-        const remindLabel = () => Reminders.isReminderSet(channel.id, start.getTime()) ? 'Reminder set ✓' : 'Remind me';
+        const remindLabel = () => Reminders.isReminderSet(channel.id, start.getTime()) ? t('reminder_set') : t('remind_me');
         footer.innerHTML = (label ? `<button class="btn btn-primary" id="modal-catchup">${label}</button>` : '')
             + (canRemind ? `<button class="btn btn-primary" id="modal-remind">${remindLabel()}</button>` : '')
-            + '<button class="btn btn-secondary" id="modal-close">Close</button>';
+            + '<button class="btn btn-secondary" id="modal-close">' + t('close') + '</button>';
 
         modal.classList.add('active');
         document.getElementById('modal-close').onclick = () => modal.classList.remove('active');
@@ -947,14 +948,14 @@ export class EpgGuide {
                 id: `catchup:${channel.sourceId}:${channel.streamId}:${startMs}`,
                 type: 'catchup',
                 title: title || channel.name,
-                subtitle: `${channel.name} · ${new Date(startMs).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`,
+                subtitle: `${channel.name} · ${new Date(startMs).toLocaleString(dateLocale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`,
                 poster: channel.tvgLogo,
                 sourceId: channel.sourceId,
                 containerExtension: 'ts'
             }, url);
         } catch (err) {
             console.error('[EPG] Catch-up failed:', err);
-            alert(`Catch-up unavailable: ${err.message}`);
+            alert(t('catch_up_unavailable_message', { message: err.message }));
         }
     }
 

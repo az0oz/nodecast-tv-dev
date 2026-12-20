@@ -5,6 +5,7 @@
 
 import { API } from '../core/api.js';
 import { escapeHtml } from '../utils/html.js';
+import { dateLocale, t } from '../core/i18n.js';
 
 export class GlobalSearch {
     constructor(app) {
@@ -98,26 +99,26 @@ export class GlobalSearch {
         const id = ++this.requestId;
         if (q.length < 2) {
             this.results = [];
-            this.list.innerHTML = '<div class="gs-hint">Type at least 2 characters</div>';
+            this.list.innerHTML = '<div class="gs-hint">' + t('type_at_least_2_characters') + '</div>';
             return;
         }
-        this.list.innerHTML = '<div class="gs-hint">Searching…</div>';
+        this.list.innerHTML = '<div class="gs-hint">' + t('searching') + '</div>';
         try {
             const data = await API.search(q, { limit: 15 });
             if (id !== this.requestId) return; // stale response
             this.render(data);
         } catch (err) {
             if (id !== this.requestId) return;
-            this.list.innerHTML = '<div class="gs-hint">Search failed</div>';
+            this.list.innerHTML = '<div class="gs-hint">' + t('search_failed') + '</div>';
         }
     }
 
     render(data) {
         const groups = [
             ['Live now & upcoming', 'program', (data.programs || []).filter(p => p.channel)],
-            ['Channels', 'channel', data.channels || []],
-            ['Movies', 'movie', data.movies || []],
-            ['Series', 'series', data.series || []]
+            [t('channels'), 'channel', data.channels || []],
+            [t('movies'), 'movie', data.movies || []],
+            [t('series'), 'series', data.series || []]
         ];
         this.results = [];
         let html = '';
@@ -129,7 +130,7 @@ export class GlobalSearch {
                 html += this.renderItem(kind, item, index);
             }
         }
-        this.list.innerHTML = html || '<div class="gs-hint">No results</div>';
+        this.list.innerHTML = html || '<div class="gs-hint">' + t('no_results') + '</div>';
         this.activeIndex = -1;
         if (this.results.length) this.highlightResult(0);
     }
@@ -137,10 +138,10 @@ export class GlobalSearch {
     renderItem(kind, item, index) {
         let icon, title, meta;
         if (kind === 'program') {
-            const time = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const time = (ms) => new Date(ms).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
             icon = item.channel.icon;
             title = item.title;
-            meta = `${item.live ? '<span class="gs-live">LIVE</span> ' : ''}${escapeHtml(item.channel.name)} · ${time(item.start)}–${time(item.end)}`;
+            meta = `${item.live ? '<span class="gs-live">' + t('live') + '</span> ' : ''}${escapeHtml(item.channel.name)} · ${time(item.start)}–${time(item.end)}`;
         } else {
             icon = item.icon;
             title = item.name;

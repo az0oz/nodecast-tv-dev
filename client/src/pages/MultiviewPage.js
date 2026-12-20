@@ -10,6 +10,7 @@ import { API } from '../core/api.js';
 import { PlayerCore } from '../player/PlayerCore.js';
 import { TilePlayer } from '../player/TilePlayer.js';
 import { escapeHtml } from '../utils/html.js';
+import { t } from '../core/i18n.js';
 
 export class MultiviewPage {
     static LAYOUTS = [2, 4];
@@ -85,15 +86,15 @@ export class MultiviewPage {
         page.className = 'page';
         page.innerHTML = `
             <div class="mv-toolbar">
-                <h2>Multiview</h2>
-                <div class="mv-segment" role="group" aria-label="Layout">
+                <h2>${t('multiview')}</h2>
+                <div class="mv-segment" role="group" aria-label="${t('layout')}">
                     ${MultiviewPage.LAYOUTS.map(n => `<button class="btn btn-ghost" data-layout="${n}">${n} screens</button>`).join('')}
                 </div>
-                <div class="mv-segment" role="group" aria-label="Audio">
-                    <span class="mv-segment-label">Audio</span>
-                    ${Object.entries(MultiviewPage.AUDIO_MODES).map(([k, v]) => `<button class="btn btn-ghost" data-audio="${k}">${v}</button>`).join('')}
+                <div class="mv-segment" role="group" aria-label="${t('audio')}">
+                    <span class="mv-segment-label">${t('audio')}</span>
+                    ${Object.entries(MultiviewPage.AUDIO_MODES).map(([k, v]) => `<button class="btn btn-ghost" data-audio="${k}">${t(`audio_mode_${k}`)}</button>`).join('')}
                 </div>
-                <span class="hint mv-hint">Each tile uses one provider connection</span>
+                <span class="hint mv-hint">${t('each_tile_uses_one_provider_connection')}</span>
             </div>
             <div class="mv-grid" id="mv-grid"></div>`;
         document.querySelector('.main-content').appendChild(page);
@@ -175,26 +176,26 @@ export class MultiviewPage {
         const I = MultiviewPage.icon;
         return `
             <video playsinline></video>
-            <div class="mv-empty"><button class="btn btn-primary mv-add">+ Add channel</button></div>
+            <div class="mv-empty"><button class="btn btn-primary mv-add">${t('add_channel')}</button></div>
             <div class="watch-overlay mv-overlay">
                 <div class="watch-top-bar live-header">
                     <h2 class="watch-title-overlay mv-name"></h2>
                     <div class="player-badges">
                         <div class="transcode-status hidden mv-badge"></div>
                         <div class="quality-badge hidden mv-quality"></div>
-                        <button class="watch-btn mv-change" title="Change channel">${I('swap')}</button>
-                        <button class="watch-btn mv-close" title="Remove from tile">${I('close')}</button>
+                        <button class="watch-btn mv-change" title="${t('change_channel')}">${I('swap')}</button>
+                        <button class="watch-btn mv-close" title="${t('remove_from_tile')}">${I('close')}</button>
                     </div>
                 </div>
                 <div class="watch-loading mv-loading"><div class="loading-spinner"></div></div>
                 <div class="watch-bottom-bar">
                     <div class="watch-controls">
-                        <button class="watch-btn watch-btn-lg mv-play" title="Play/Pause">${I('play', 'icon-play hidden')}${I('pause', 'icon-pause')}</button>
+                        <button class="watch-btn watch-btn-lg mv-play" title="${t('play_pause')}">${I('play', 'icon-play hidden')}${I('pause', 'icon-pause')}</button>
                         <div class="watch-spacer"></div>
-                        <button class="watch-btn mv-mute" title="Mute">${I('vol', 'icon-vol')}${I('muted', 'icon-muted hidden')}</button>
-                        <input type="range" class="watch-volume mv-volume" min="0" max="100" value="80" aria-label="Volume">
-                        <button class="watch-btn mv-pip" title="Picture-in-Picture">${I('pip')}</button>
-                        <button class="watch-btn mv-fullscreen" title="Fullscreen">${I('fullscreen')}</button>
+                        <button class="watch-btn mv-mute" title="${t('mute')}">${I('vol', 'icon-vol')}${I('muted', 'icon-muted hidden')}</button>
+                        <input type="range" class="watch-volume mv-volume" min="0" max="100" value="80" aria-label="${t('volume')}">
+                        <button class="watch-btn mv-pip" title="${t('picture_in_picture')}">${I('pip')}</button>
+                        <button class="watch-btn mv-fullscreen" title="${t('fullscreen')}">${I('fullscreen')}</button>
                     </div>
                 </div>
             </div>
@@ -344,10 +345,10 @@ export class MultiviewPage {
 
     async pickChannelForTile(i) {
         const modal = document.getElementById('modal');
-        document.getElementById('modal-title').textContent = 'Add channel';
+        document.getElementById('modal-title').textContent = t('add_channel_2');
         const body = document.getElementById('modal-body');
         body.innerHTML = '<input class="form-input mv-search" type="search" placeholder="Search channels…" autocomplete="off"><div class="mv-results"></div>';
-        document.getElementById('modal-footer').innerHTML = '<button class="btn btn-secondary" id="modal-close">Close</button>';
+        document.getElementById('modal-footer').innerHTML = '<button class="btn btn-secondary" id="modal-close">' + t('close') + '</button>';
         modal.classList.add('active');
         const close = () => modal.classList.remove('active');
         document.getElementById('modal-close').onclick = close;
@@ -361,14 +362,14 @@ export class MultiviewPage {
             timer = setTimeout(async () => {
                 const id = ++requestId;
                 if (input.value.trim().length < 2) { results.innerHTML = ''; return; }
-                results.innerHTML = '<p class="hint">Searching…</p>';
+                results.innerHTML = '<p class="hint">' + t('searching') + '</p>';
                 // Channels only: skips movies, series and the guide (much faster)
                 const data = await API.search(input.value, { limit: 20, types: 'channels' }).catch(() => ({ channels: [] }));
                 if (id !== requestId) return; // a newer search is on its way
                 const full = (c) => !!MultiviewPage.limitMessage(this.tiles, i, { sourceId: c.sourceId }, this.limits);
                 results.innerHTML = (data.channels || []).map((c, idx) =>
                     `<button class="mv-result${full(c) ? ' mv-result-full' : ''}" data-idx="${idx}">${escapeHtml(c.name)} <span class="hint">${escapeHtml(c.sourceName || '')}${full(c) ? ' · stream limit reached' : ''}</span></button>`).join('')
-                    || '<p class="hint">No channels</p>';
+                    || '<p class="hint">' + t('no_channels') + '</p>';
                 results.querySelectorAll('.mv-result').forEach(b => b.addEventListener('click', () => {
                     const c = data.channels[Number(b.dataset.idx)];
                     close();
@@ -401,7 +402,7 @@ export class MultiviewPage {
         try {
             await t.player.play(channel);
         } catch (err) {
-            if (err.name !== 'AbortError') this.setStatus(i, `Unavailable: ${err.message}`);
+            if (err.name !== 'AbortError') this.setStatus(i, t('unavailable_message', { message: err.message }));
         }
     }
 }

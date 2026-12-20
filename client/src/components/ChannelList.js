@@ -7,6 +7,7 @@ import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
 import { escapeHtml } from '../utils/html.js';
 import { proxiedImageUrl } from '../utils/imageUrl.js';
+import { dateLocale, t } from '../core/i18n.js';
 
 export class ChannelList {
     constructor() {
@@ -99,7 +100,7 @@ export class ChannelList {
         // Update toggle button
         if (this.toggleGroupsBtn) {
             this.toggleGroupsBtn.innerHTML = Icons.collapseAll;
-            this.toggleGroupsBtn.title = 'Collapse All';
+            this.toggleGroupsBtn.title = t('collapse_all');
         }
     }
 
@@ -117,7 +118,7 @@ export class ChannelList {
         // Update toggle button
         if (this.toggleGroupsBtn) {
             this.toggleGroupsBtn.innerHTML = Icons.expandAll;
-            this.toggleGroupsBtn.title = 'Expand All';
+            this.toggleGroupsBtn.title = t('expand_all');
         }
     }
 
@@ -377,8 +378,8 @@ export class ChannelList {
         if (this.sortedGroups.length === 0) {
             this.container.innerHTML = `
         <div class="empty-state">
-          <p>${searchTerm ? 'No channels match your search' : 'No channels loaded'}</p>
-          <p class="hint">${searchTerm ? 'Try a different search term' : 'Add a source in Settings to get started'}</p>
+          <p>${searchTerm ? t('no_channels_match_your_search') : t('no_channels_loaded')}</p>
+          <p class="hint">${searchTerm ? t('try_a_different_search_term') : t('add_a_source_in_settings_to_get_started')}</p>
         </div>
       `;
             return;
@@ -454,7 +455,7 @@ export class ChannelList {
         <div class="channel-group">
           <div class="group-header ${this.collapsedGroups.has(groupName) ? 'collapsed' : ''} ${isFavoritesGroup ? 'favorites-group' : ''}" data-group="${groupName}">
             <span class="group-toggle">${Icons.chevronDown}</span>
-            <span class="group-name">${groupName}</span>
+            <span class="group-name">${isFavoritesGroup ? t('favorites') : groupName === 'Uncategorized' ? t('uncategorized') : groupName}</span>
             <span class="group-count">${visibleChannels.length}</span>
           </div>
           <div class="group-channels">
@@ -644,14 +645,14 @@ export class ChannelList {
         try {
             this.sources = await API.sources.getAll();
             console.log('[ChannelList] loadSources: Got', this.sources?.length || 0, 'sources');
-            this.sourceSelect.innerHTML = '<option value="">All Sources</option>';
+            this.sourceSelect.innerHTML = '<option value="">' + t('all_sources') + '</option>';
 
             const xtreamSources = this.sources.filter(s => s.type === 'xtream' && s.enabled);
             const m3uSources = this.sources.filter(s => s.type === 'm3u' && s.enabled);
 
             if (xtreamSources.length > 0) {
                 const optgroup = document.createElement('optgroup');
-                optgroup.label = 'Xtream';
+                optgroup.label = t('xtream');
                 xtreamSources.forEach(s => {
                     const option = document.createElement('option');
                     option.value = `xtream:${s.id}`;
@@ -715,7 +716,7 @@ export class ChannelList {
             this.render();
         } catch (err) {
             console.error('Error loading channels:', err);
-            this.container.innerHTML = `<div class="empty-state"><p>Error loading channels</p><p class="hint">${err.message}</p></div>`;
+            this.container.innerHTML = `<div class="empty-state"><p>${t('error_loading_channels')}</p><p class="hint">${err.message}</p></div>`;
         } finally {
             this.isLoading = false;
         }
@@ -900,14 +901,14 @@ export class ChannelList {
                 btns.forEach(btn => {
                     btn.classList.remove('active');
                     btn.innerHTML = Icons.favoriteOutline;
-                    btn.title = 'Add to Favorites';
+                    btn.title = t('add_to_favorites');
                 });
             } else {
                 this.visibleFavorites.add(key);
                 btns.forEach(btn => {
                     btn.classList.add('active');
                     btn.innerHTML = Icons.favorite;
-                    btn.title = 'Remove from Favorites';
+                    btn.title = t('remove_from_favorites');
                 });
             }
 
@@ -1035,7 +1036,7 @@ export class ChannelList {
               <div class="channel-name">${escapeHtml(channel.name)}</div>
               <div class="channel-program">${this.getProgramInfo(channel) || ''}</div>
             </div>
-            <button class="favorite-btn active" title="Remove from Favorites">
+            <button class="favorite-btn active" title="${t('remove_from_favorites')}">
               ❤️
             </button>
         `;
@@ -1222,7 +1223,7 @@ export class ChannelList {
     showEpgInfo(sourceId, channelId, streamId) {
         const channel = this.channels.find(c => c.id === channelId);
         if (!channel) {
-            alert('Channel not found');
+            alert(t('channel_not_found'));
             return;
         }
 
@@ -1232,10 +1233,10 @@ export class ChannelList {
 
         if (!modal || !modalTitle || !modalBody) return;
 
-        modalTitle.textContent = `📋 ${channel.name} - EPG Info`;
+        modalTitle.textContent = t('name_epg_info', { name: channel.name });
 
         // Get current and upcoming programs
-        let programsHtml = '<p class="no-programs">No EPG data available for this channel.</p>';
+        let programsHtml = '<p class="no-programs">' + t('no_epg_data_available_for_this_channel') + '</p>';
 
         if (window.app?.epgGuide) {
             const guide = window.app.epgGuide;
@@ -1248,8 +1249,8 @@ export class ChannelList {
 
                 // Show current program
                 if (currentProgram) {
-                    const startTime = new Date(currentProgram.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                    const endTime = new Date(currentProgram.stop).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const startTime = new Date(currentProgram.start).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+                    const endTime = new Date(currentProgram.stop).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
                     programsHtml += `
                         <div class="epg-program current">
                             <div class="epg-program-time">${startTime} - ${endTime}</div>
@@ -1266,8 +1267,8 @@ export class ChannelList {
                     .slice(0, 5);
 
                 upcoming.forEach(prog => {
-                    const startTime = new Date(prog.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                    const endTime = new Date(prog.stop).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                    const startTime = new Date(prog.start).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+                    const endTime = new Date(prog.stop).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
                     programsHtml += `
                         <div class="epg-program">
                             <div class="epg-program-time">${startTime} - ${endTime}</div>
@@ -1286,12 +1287,12 @@ export class ChannelList {
                     <img class="channel-logo" src="${proxiedImageUrl(channel.tvgLogo)}" 
                          onerror="this.onerror=null;this.src='/img/placeholder.png'" />
                     <div class="channel-meta">
-                        <p><strong>Group:</strong> ${escapeHtml(channel.groupTitle || 'Uncategorized')}</p>
-                        <p><strong>Source:</strong> ${channel.sourceType}</p>
-                        ${channel.tvgId ? `<p><strong>TVG ID:</strong> ${escapeHtml(channel.tvgId)}</p>` : ''}
+                        <p><strong>${t('group')}</strong> ${escapeHtml(channel.groupTitle || 'Uncategorized')}</p>
+                        <p><strong>${t('source')}</strong> ${channel.sourceType}</p>
+                        ${channel.tvgId ? `<p><strong>${t('tvg_id')}</strong> ${escapeHtml(channel.tvgId)}</p>` : ''}
                     </div>
                 </div>
-                <h4>Program Schedule</h4>
+                <h4>${t('program_schedule')}</h4>
                 ${programsHtml}
             </div>
         `;
@@ -1322,11 +1323,11 @@ export class ChannelList {
             if (isFavorite) {
                 btn.classList.add('active');
                 btn.innerHTML = '❤️';
-                btn.title = 'Remove from Favorites';
+                btn.title = t('remove_from_favorites');
             } else {
                 btn.classList.remove('active');
                 btn.innerHTML = '♡';
-                btn.title = 'Add to Favorites';
+                btn.title = t('add_to_favorites');
             }
         });
 

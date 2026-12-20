@@ -18,7 +18,8 @@ const USER_SETTINGS = {
     theme: { default: 'dark', valid: oneOf('dark', 'oled', 'light') },
     accentColor: { default: 'indigo', valid: oneOf('indigo', 'blue', 'emerald', 'rose', 'amber') },
     showStreamStats: { default: false, valid: bool },
-    skipIntroSeconds: { default: 85, valid: num(0, 600) }
+    skipIntroSeconds: { default: 85, valid: num(0, 600) },
+    language: { default: 'auto', valid: oneOf('auto', 'en', 'ar') } // auto = follow the device
 };
 
 const USER_SETTING_KEYS = Object.keys(USER_SETTINGS);

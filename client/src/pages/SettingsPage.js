@@ -3,6 +3,7 @@
  */
 
 import { API } from '../core/api.js';
+import { dateLocale, t } from '../core/i18n.js';
 
 export class SettingsPage {
     constructor(app) {
@@ -271,44 +272,44 @@ export class SettingsPage {
             // Only show detected hardware
             if (hwInfo.nvidia?.available) {
                 detected.push(`<div class="hw-info-item hw-available">
-                    <span class="hw-badge">✓ NVIDIA</span>
+                    <span class="hw-badge">${t('nvidia')}</span>
                     <span class="hw-name">${hwInfo.nvidia.name}</span>
                 </div>`);
             }
 
             if (hwInfo.amf?.available) {
                 detected.push(`<div class="hw-info-item hw-available">
-                    <span class="hw-badge">✓ AMD</span>
-                    <span class="hw-name">${hwInfo.amf.name || 'Available'}</span>
+                    <span class="hw-badge">${t('amd')}</span>
+                    <span class="hw-name">${hwInfo.amf.name || t('available')}</span>
                 </div>`);
             }
 
             if (hwInfo.qsv?.available) {
                 detected.push(`<div class="hw-info-item hw-available">
-                    <span class="hw-badge">✓ Intel QSV</span>
-                    <span class="hw-name">Available</span>
+                    <span class="hw-badge">${t('intel_qsv')}</span>
+                    <span class="hw-name">${t('available')}</span>
                 </div>`);
             }
 
             if (hwInfo.vaapi?.available) {
                 detected.push(`<div class="hw-info-item hw-available">
-                    <span class="hw-badge">✓ VAAPI</span>
-                    <span class="hw-name">${hwInfo.vaapi.device || 'Available'}</span>
+                    <span class="hw-badge">${t('vaapi')}</span>
+                    <span class="hw-name">${hwInfo.vaapi.device || t('available')}</span>
                 </div>`);
             }
 
             let html;
             if (detected.length > 0) {
                 html = `<div class="hw-info-grid">${detected.join('')}</div>`;
-                html += `<p class="hint" style="margin-top: var(--space-sm);">Recommended encoder: <strong>${hwInfo.recommended}</strong></p>`;
+                html += `<p class="hint" style="margin-top: var(--space-sm);">${t('recommended_encoder')} <strong>${hwInfo.recommended}</strong></p>`;
             } else {
-                html = `<p class="hint">No GPU acceleration detected. Using software encoding.</p>`;
+                html = `<p class="hint">${t('no_gpu_acceleration_detected_using_software')}</p>`;
             }
 
             container.innerHTML = html;
         } catch (err) {
             console.error('Error loading hardware info:', err);
-            container.innerHTML = '<p class="hint error">Failed to load hardware info</p>';
+            container.innerHTML = '<p class="hint error">' + t('failed_to_load_hardware_info') + '</p>';
         }
     }
 
@@ -328,11 +329,11 @@ export class SettingsPage {
 
                 try {
                     await API.users.create({ username, password, role });
-                    alert('User created successfully!');
+                    alert(t('user_created_successfully'));
                     addUserForm.reset();
                     this.loadUsers();
                 } catch (err) {
-                    alert('Error creating user: ' + err.message);
+                    alert(t('error_creating_user') + err.message);
                 }
             });
         }
@@ -348,7 +349,7 @@ export class SettingsPage {
             this.users = users;
 
             if (users.length === 0) {
-                userList.innerHTML = '<tr><td colspan="6" class="hint">No users found</td></tr>';
+                userList.innerHTML = '<tr><td colspan="6" class="hint">' + t('no_users_found') + '</td></tr>';
                 return;
             }
 
@@ -356,15 +357,15 @@ export class SettingsPage {
                 const isSSO = !!user.oidcId;
                 const typeBadge = isSSO
                     ? '<span class="user-badge user-badge-sso">SSO</span>'
-                    : '<span class="user-badge user-badge-local">Local</span>';
+                    : '<span class="user-badge user-badge-local">' + t('local') + '</span>';
 
                 const roleBadge = user.role === 'admin'
-                    ? '<span class="user-badge user-badge-admin">Admin</span>'
-                    : '<span class="user-badge user-badge-viewer">Viewer</span>';
+                    ? '<span class="user-badge user-badge-admin">' + t('admin') + '</span>'
+                    : '<span class="user-badge user-badge-viewer">' + t('viewer') + '</span>';
 
                 const totpBadge = user.totpEnabled
-                    ? '<span class="user-badge user-badge-admin" style="font-size:11px;">On</span>'
-                    : '<span class="user-badge" style="font-size:11px;opacity:0.5;">Off</span>';
+                    ? '<span class="user-badge user-badge-admin" style="font-size:11px;">' + t('on') + '</span>'
+                    : '<span class="user-badge" style="font-size:11px;opacity:0.5;">' + t('off') + '</span>';
 
                 return `
                 <tr>
@@ -377,16 +378,16 @@ export class SettingsPage {
                     <td>${user.email || '<span class="hint">-</span>'}</td>
                     <td>${roleBadge}</td>
                     <td>${totpBadge}</td>
-                    <td>${user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}</td>
+                    <td>${user.createdAt ? new Date(user.createdAt).toLocaleDateString(dateLocale()) : 'N/A'}</td>
                     <td>
-                        <button class="btn btn-sm btn-secondary" onclick="window.app.pages.settings.openEditUserModal(${user.id})">Edit</button>
-                        <button class="btn btn-sm btn-error" onclick="window.app.pages.settings.deleteUser(${user.id}, '${user.username}')">Delete</button>
+                        <button class="btn btn-sm btn-secondary" onclick="window.app.pages.settings.openEditUserModal(${user.id})">${t('edit')}</button>
+                        <button class="btn btn-sm btn-error" onclick="window.app.pages.settings.deleteUser(${user.id}, '${user.username}')">${t('delete')}</button>
                     </td>
                 </tr>
             `}).join('');
         } catch (err) {
             console.error('Error loading users:', err);
-            userList.innerHTML = '<tr><td colspan="5" class="hint">Error loading users</td></tr>';
+            userList.innerHTML = '<tr><td colspan="5" class="hint">' + t('error_loading_users') + '</td></tr>';
         }
     }
 
@@ -406,7 +407,7 @@ export class SettingsPage {
         console.log('Modal element:', modal);
         if (!modal) {
             console.error('CRITICAL: Modal element #edit-user-modal not found in DOM!');
-            alert('Error: Modal not found. Please refresh the page.');
+            alert(t('error_modal_not_found_please_refresh_the_page'));
             return;
         }
 
@@ -437,17 +438,17 @@ export class SettingsPage {
             if (isSSO) {
                 if (editPassword) {
                     editPassword.disabled = true;
-                    editPassword.placeholder = "Managed by SSO Provider";
+                    editPassword.placeholder = t('managed_by_sso_provider');
                 }
-                if (passwordHint) passwordHint.textContent = "Password cannot be changed for SSO users.";
+                if (passwordHint) passwordHint.textContent = t('password_cannot_be_changed_for_sso_users');
                 if (oidcGroup) oidcGroup.classList.remove('hidden');
                 if (oidcIdDisplay) oidcIdDisplay.textContent = user.oidcId;
             } else {
                 if (editPassword) {
                     editPassword.disabled = false;
-                    editPassword.placeholder = "Leave blank to keep current";
+                    editPassword.placeholder = t('leave_blank_to_keep_current');
                 }
-                if (passwordHint) passwordHint.textContent = "Optional. Leave blank to keep unchanged.";
+                if (passwordHint) passwordHint.textContent = t('optional_leave_blank_to_keep_unchanged');
                 if (oidcGroup) oidcGroup.classList.add('hidden');
             }
 
@@ -480,7 +481,7 @@ export class SettingsPage {
             console.log('Modal should now be visible!');
         } catch (err) {
             console.error('Error populating modal:', err);
-            alert('Error opening edit modal: ' + err.message);
+            alert(t('error_opening_edit_modal') + err.message);
         }
     }
 
@@ -520,7 +521,7 @@ export class SettingsPage {
                 closeModal();
                 this.loadUsers();
             } catch (err) {
-                alert('Error updating user: ' + err.message);
+                alert(t('error_updating_user') + err.message);
             }
         };
 
@@ -529,7 +530,7 @@ export class SettingsPage {
 
 
     async deleteUser(userId, username) {
-        if (!confirm(`Are you sure you want to delete user "${username}"?`)) {
+        if (!confirm(t('are_you_sure_you_want_to_delete_user_username', { username }))) {
             return;
         }
 
@@ -537,7 +538,7 @@ export class SettingsPage {
             await API.users.delete(userId);
             this.loadUsers();
         } catch (err) {
-            alert('Error deleting user: ' + err.message);
+            alert(t('error_deleting_user') + err.message);
         }
     }
 
@@ -643,26 +644,26 @@ export class SettingsPage {
 
                 let text;
                 if (diffMins < 1) {
-                    text = 'Just now';
+                    text = t('just_now');
                 } else if (diffMins < 60) {
                     text = `${diffMins} minute${diffMins === 1 ? '' : 's'} ago`;
                 } else if (diffHours < 24) {
                     text = `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`;
                 } else {
                     // Use absolute time for older refreshes
-                    text = lastRefreshTime.toLocaleString();
+                    text = lastRefreshTime.toLocaleString(dateLocale());
                 }
 
                 display.textContent = text;
-                display.title = lastRefreshTime.toLocaleString(); // Full timestamp on hover
+                display.title = lastRefreshTime.toLocaleString(dateLocale()); // Full timestamp on hover
             } else {
-                display.textContent = 'Never';
-                display.title = 'Sync has not run yet since server started';
+                display.textContent = t('never');
+                display.title = t('sync_has_not_run_yet_since_server_started');
             }
         } catch (err) {
             console.error('Error fetching sync status:', err);
-            display.textContent = 'Unknown';
-            display.title = 'Could not fetch sync status';
+            display.textContent = t('unknown');
+            display.title = t('could_not_fetch_sync_status');
         }
     }
 
@@ -679,13 +680,13 @@ export class SettingsPage {
             const { totpEnabled } = await API.auth.totp.adminStatus(userId);
 
             if (totpEnabled) {
-                badge.textContent = 'Enabled';
+                badge.textContent = t('enabled');
                 badge.className = 'user-badge user-badge-admin';
                 btnSetup.style.display = 'none';
                 btnReset.style.display = 'inline-flex';
                 btnDisable.style.display = 'inline-flex';
             } else {
-                badge.textContent = 'Disabled';
+                badge.textContent = t('disabled');
                 badge.className = 'user-badge user-badge-viewer';
                 btnSetup.style.display = 'inline-flex';
                 btnReset.style.display = 'none';
@@ -713,7 +714,7 @@ export class SettingsPage {
     }
 
     async resetUserTotp(userId) {
-        if (!confirm('This will immediately invalidate the current 2FA secret. The user will need to re-enroll. Continue?')) return;
+        if (!confirm(t('this_will_immediately_invalidate_the_current'))) return;
 
         document.getElementById('edit-totp-actions').style.display = 'none';
 
@@ -725,7 +726,7 @@ export class SettingsPage {
             document.getElementById('edit-totp-actions').style.display = 'none';
         } catch (err) {
             document.getElementById('edit-totp-actions').style.display = 'flex';
-            alert('Error resetting 2FA: ' + err.message);
+            alert(t('error_resetting_2fa') + err.message);
         }
     }
 
@@ -753,7 +754,7 @@ export class SettingsPage {
 
         errorEl.style.display = 'none';
         btn.disabled = true;
-        btn.textContent = 'Enabling...';
+        btn.textContent = t('enabling');
 
         try {
             const result = await API.auth.totp.adminEnable(userId, code);
@@ -777,18 +778,18 @@ export class SettingsPage {
             document.getElementById('edit-totp-code').focus();
         } finally {
             btn.disabled = false;
-            btn.textContent = 'Enable 2FA';
+            btn.textContent = t('enable_2fa');
         }
     }
 
     async disableUserTotp(userId) {
-        if (!confirm('Disable 2FA for this user?')) return;
+        if (!confirm(t('disable_2fa_for_this_user'))) return;
 
         try {
             await API.auth.totp.adminDisable(userId);
             await this.loadUserTotpStatus(userId);
         } catch (err) {
-            alert('Error disabling 2FA: ' + err.message);
+            alert(t('error_disabling_2fa') + err.message);
         }
     }
 

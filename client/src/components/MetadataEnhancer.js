@@ -6,6 +6,7 @@
 
 import { API } from '../core/api.js';
 import { escapeHtml } from '../utils/html.js';
+import { t } from '../core/i18n.js';
 
 export const MetadataEnhancer = {
     cache: new Map(),
@@ -30,7 +31,7 @@ export const MetadataEnhancer = {
         const parts = [];
         if (meta.genres?.length) parts.push(`<div class="meta-genres">${meta.genres.map(g => `<span>${escapeHtml(g)}</span>`).join('')}</div>`);
         if (meta.trailer && /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]+$/.test(meta.trailer)) {
-            parts.push(`<a class="btn btn-ghost meta-trailer" href="${meta.trailer}" target="_blank" rel="noopener noreferrer">▶ Trailer</a>`);
+            parts.push(`<a class="btn btn-ghost meta-trailer" href="${meta.trailer}" target="_blank" rel="noopener noreferrer">${t('trailer')}</a>`);
         }
         if (meta.cast?.length) {
             parts.push(`<div class="meta-cast">${meta.cast.map(c => `

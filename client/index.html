@@ -33,7 +33,7 @@
         <span class="brand-text">nodecast-tv</span>
         <span id="version-badge" class="version-badge"></span>
       </div>
-      <button class="mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Toggle menu">
+      <button class="mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Toggle menu" data-i18n-aria-label="toggle_menu">
         <span></span>
         <span></span>
         <span></span>
@@ -42,14 +42,14 @@
         <!-- Now Playing indicator for movies/series -->
         <a href="#" class="now-playing-indicator hidden" id="now-playing-indicator" data-page="watch">
           <span class="now-playing-icon">▶</span>
-          <span class="now-playing-text" id="now-playing-text">Now Playing</span>
+          <span class="now-playing-text" id="now-playing-text" data-i18n="now_playing">Now Playing</span>
         </a>
         <a href="#" class="nav-link active" data-page="home">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
               class="icon">
               <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
             </svg></span>
-          <span>Home</span>
+          <span data-i18n="home">Home</span>
         </a>
         <a href="#" class="nav-link" data-page="live">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -57,21 +57,21 @@
               <path
                 d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8a2 2 0 0 0-2-2zm0 14H3V8h18v12zM9 10v8l7-4z" />
             </svg></span>
-          <span>Live TV</span>
+          <span data-i18n="live_tv">Live TV</span>
         </a>
         <a href="#" class="nav-link" data-page="guide">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
               class="icon">
               <path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z" />
             </svg></span>
-          <span>TV Guide</span>
+          <span data-i18n="tv_guide">TV Guide</span>
         </a>
         <a href="#" class="nav-link" data-page="multiview">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
               class="icon">
               <path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z" />
             </svg></span>
-          <span>Multiview</span>
+          <span data-i18n="multiview">Multiview</span>
         </a>
         <a href="#" class="nav-link" data-page="movies">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -79,7 +79,7 @@
               <path
                 d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h20c1.1 0 2-.9 2-2V4h-4z" />
             </svg></span>
-          <span>Movies</span>
+          <span data-i18n="movies">Movies</span>
         </a>
         <a href="#" class="nav-link" data-page="series">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -87,14 +87,14 @@
               <path
                 d="M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z" />
             </svg></span>
-          <span>Series</span>
+          <span data-i18n="series">Series</span>
         </a>
-        <a href="#" class="nav-link nav-search" id="global-search-btn" title="Search (/ or Ctrl+K)">
+        <a href="#" class="nav-link nav-search" id="global-search-btn" title="Search (/ or Ctrl+K)" data-i18n-title="search_or_ctrl_k">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
               class="icon">
               <path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" />
             </svg></span>
-          <span>Search</span>
+          <span data-i18n="search">Search</span>
         </a>
         <a href="#" class="nav-link" data-page="settings">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -102,21 +102,21 @@
               <path
                 d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L3.16 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.04.64.09.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.58 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" />
             </svg></span>
-          <span>Settings</span>
+          <span data-i18n="settings">Settings</span>
         </a>
       </div>
     </nav>
 
 
     <!-- Global search (command palette) -->
-    <div id="global-search" class="gs-overlay hidden" role="dialog" aria-label="Search">
+    <div id="global-search" class="gs-overlay hidden" role="dialog" aria-label="Search" data-i18n-aria-label="search">
       <div class="gs-panel">
         <input id="global-search-input" class="gs-input" type="search" autocomplete="off"
-          placeholder="Search channels, movies, series, shows…" aria-controls="global-search-results">
+          placeholder="Search channels, movies, series, shows…" data-i18n-placeholder="search_channels_movies_series_shows" aria-controls="global-search-results">
         <div id="global-search-results" class="gs-results" role="listbox">
-          <div class="gs-hint">Type at least 2 characters</div>
+          <div class="gs-hint" data-i18n="type_at_least_2_characters">Type at least 2 characters</div>
         </div>
-        <div class="gs-footer">↑↓ navigate · Enter open · Esc close</div>
+        <div class="gs-footer" data-i18n="navigate_enter_open_esc_close">↑↓ navigate · Enter open · Esc close</div>
       </div>
     </div>
 
@@ -125,7 +125,7 @@
       <!-- Home (Dashboard) Page -->
       <div id="page-home" class="page active">
         <!-- Content will be rendered by HomePage.js -->
-        <div class="loading-state">Loading Dashboard...</div>
+        <div class="loading-state" data-i18n="loading_dashboard">Loading Dashboard...</div>
       </div>
 
       <!-- Live TV Page (formerly Home) -->
@@ -136,14 +136,14 @@
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
               <path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z" />
             </svg>
-            <span>Channels</span>
+            <span data-i18n="channels">Channels</span>
           </button>
 
           <!-- Overlay for drawer -->
           <div class="channel-sidebar-overlay" id="channel-sidebar-overlay"></div>
 
           <!-- Expand button (visible when sidebar collapsed on desktop) -->
-          <button class="sidebar-expand-btn" id="sidebar-expand-btn" title="Expand sidebar">
+          <button class="sidebar-expand-btn" id="sidebar-expand-btn" title="Expand sidebar" data-i18n-title="expand_sidebar">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
               <path d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z" />
             </svg>
@@ -154,11 +154,11 @@
             <div class="sidebar-header">
               <div class="sidebar-header-row">
                 <div class="search-wrapper">
-                  <input type="text" id="channel-search" placeholder="Search channels..." class="search-input">
-                  <button type="button" class="search-clear" title="Clear search">&times;</button>
+                  <input type="text" id="channel-search" placeholder="Search channels..." data-i18n-placeholder="search_channels" class="search-input">
+                  <button type="button" class="search-clear" title="Clear search" data-i18n-title="clear_search">&times;</button>
                 </div>
                 <button id="sidebar-collapse-btn" class="btn btn-sm btn-ghost sidebar-collapse-btn"
-                  title="Collapse sidebar">
+                  title="Collapse sidebar" data-i18n-title="collapse_sidebar">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                     <path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
                   </svg>
@@ -166,9 +166,9 @@
               </div>
               <div class="sidebar-controls">
                 <select id="source-select" class="source-select">
-                  <option value="">All Sources</option>
+                  <option value="" data-i18n="all_sources">All Sources</option>
                 </select>
-                <button id="toggle-groups" class="btn btn-sm btn-ghost" title="Expand/Collapse All">
+                <button id="toggle-groups" class="btn btn-sm btn-ghost" title="Expand/Collapse All" data-i18n-title="expand_collapse_all">
                   <span><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                       <path
                         d="M12 5.83L15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z" />
@@ -179,8 +179,8 @@
             </div>
             <div id="channel-list" class="channel-list">
               <div class="empty-state">
-                <p>No channels loaded</p>
-                <p class="hint">Add a source in Settings to get started</p>
+                <p data-i18n="no_channels_loaded">No channels loaded</p>
+                <p class="hint" data-i18n="add_a_source_in_settings_to_get_started">Add a source in Settings to get started</p>
               </div>
             </div>
           </aside>
@@ -196,7 +196,7 @@
                 <div class="watch-top-bar live-header">
                   <h2 class="watch-title-overlay" id="player-channel-name"></h2>
                   <div class="player-badges">
-                    <div class="transcode-status hidden" id="player-transcode-status">Direct</div>
+                    <div class="transcode-status hidden" id="player-transcode-status" data-i18n="direct">Direct</div>
                     <div class="quality-badge hidden" id="player-quality-badge"></div>
                   </div>
                 </div>
@@ -217,7 +217,7 @@
                 <!-- Bottom Bar: Controls -->
                 <div class="watch-bottom-bar">
                   <div class="watch-controls">
-                    <button class="watch-btn watch-btn-lg" id="btn-play" title="Play/Pause">
+                    <button class="watch-btn watch-btn-lg" id="btn-play" title="Play/Pause" data-i18n-title="play_pause">
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
                         class="icon icon-play">
                         <path d="M8 5v14l11-7z" />
@@ -228,7 +228,7 @@
                       </svg>
                     </button>
 
-                    <button class="watch-btn" id="btn-stop" title="Stop">
+                    <button class="watch-btn" id="btn-stop" title="Stop" data-i18n-title="stop">
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                         <path d="M6 6h12v12H6z" />
                       </svg>
@@ -236,7 +236,7 @@
 
                     <div class="watch-spacer"></div>
 
-                    <button class="watch-btn" id="btn-mute" title="Mute">
+                    <button class="watch-btn" id="btn-mute" title="Mute" data-i18n-title="mute">
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
                         class="icon icon-vol">
                         <path
@@ -252,34 +252,34 @@
 
                     <!-- Captions Button -->
                     <div class="watch-captions-wrapper">
-                      <button class="watch-btn" id="player-captions-btn" title="Captions">
+                      <button class="watch-btn" id="player-captions-btn" title="Captions" data-i18n-title="captions">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                           <path
                             d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z" />
                         </svg>
                       </button>
                       <div class="watch-captions-menu hidden" id="player-captions-menu">
-                        <div class="captions-menu-title">Subtitles</div>
+                        <div class="captions-menu-title" data-i18n="subtitles">Subtitles</div>
                         <div class="captions-menu-list" id="player-captions-list">
-                          <button class="captions-option active" data-index="-1">Off</button>
+                          <button class="captions-option active" data-index="-1" data-i18n="off">Off</button>
                         </div>
                       </div>
                     </div>
 
-                    <button class="watch-btn" id="btn-pip" title="Picture-in-Picture">
+                    <button class="watch-btn" id="btn-pip" title="Picture-in-Picture" data-i18n-title="picture_in_picture">
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                         <path
                           d="M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z" />
                       </svg>
                     </button>
-                    <button class="watch-btn" id="btn-fullscreen" title="Fullscreen">
+                    <button class="watch-btn" id="btn-fullscreen" title="Fullscreen" data-i18n-title="fullscreen">
                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                         <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
                       </svg>
                     </button>
                     <!-- Overflow Menu -->
                     <div class="player-overflow-wrapper">
-                      <button class="watch-btn" id="btn-overflow" title="More options">
+                      <button class="watch-btn" id="btn-overflow" title="More options" data-i18n-title="more_options">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                           <path
                             d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
@@ -291,7 +291,7 @@
                             <path
                               d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
                           </svg>
-                          Copy Stream URL
+                          <span data-i18n="copy_stream_url">Copy Stream URL</span>
                         </button>
                       </div>
                     </div>
@@ -301,18 +301,18 @@
 
               <div class="player-overlay" id="player-overlay">
                 <div class="overlay-content">
-                  <p>Select a channel to start watching</p>
+                  <p data-i18n="select_a_channel_to_start_watching">Select a channel to start watching</p>
                 </div>
               </div>
               <!-- Now Playing Overlay -->
               <div class="now-playing-overlay hidden" id="now-playing">
                 <div class="now-playing-info">
-                  <h3 class="channel-name">No channel selected</h3>
+                  <h3 class="channel-name" data-i18n="no_channel_selected">No channel selected</h3>
                   <p class="program-title"></p>
                   <p class="program-time"></p>
                 </div>
                 <div class="up-next">
-                  <h4>Up Next</h4>
+                  <h4 data-i18n="up_next">Up Next</h4>
                   <ul id="up-next-list"></ul>
                 </div>
               </div>
@@ -324,26 +324,26 @@
       <!-- Guide Page -->
       <div id="page-guide" class="page">
         <div class="guide-header">
-          <h2>TV Guide</h2>
+          <h2 data-i18n="tv_guide">TV Guide</h2>
           <div class="guide-controls">
             <select id="epg-group-select" class="source-select">
-              <option value="">All Groups</option>
+              <option value="" data-i18n="all_groups">All Groups</option>
             </select>
             <div class="search-wrapper">
-              <input type="text" id="epg-search" placeholder="Search channels..." class="search-input">
-              <button type="button" class="search-clear" title="Clear search">&times;</button>
+              <input type="text" id="epg-search" placeholder="Search channels..." data-i18n-placeholder="search_channels" class="search-input">
+              <button type="button" class="search-clear" title="Clear search" data-i18n-title="clear_search">&times;</button>
             </div>
-            <div class="guide-nav" role="group" aria-label="Guide day">
-              <button id="guide-prev" class="btn btn-ghost">&larr; Earlier</button>
-              <span id="guide-date" class="guide-date">Today</span>
-              <button id="guide-next" class="btn btn-ghost">Later &rarr;</button>
+            <div class="guide-nav" role="group" aria-label="Guide day" data-i18n-aria-label="guide_day">
+              <button id="guide-prev" class="btn btn-ghost" data-i18n="earlier">&larr; Earlier</button>
+              <span id="guide-date" class="guide-date" data-i18n="today">Today</span>
+              <button id="guide-next" class="btn btn-ghost" data-i18n="later">Later &rarr;</button>
             </div>
           </div>
         </div>
         <div id="epg-grid" class="epg-grid">
           <div class="empty-state">
-            <p>No EPG data available</p>
-            <p class="hint">Add an EPG source in Settings</p>
+            <p data-i18n="no_epg_data_available">No EPG data available</p>
+            <p class="hint" data-i18n="add_an_epg_source_in_settings">Add an EPG source in Settings</p>
           </div>
         </div>
       </div>
@@ -351,29 +351,29 @@
       <!-- Movies Page -->
       <div id="page-movies" class="page">
         <div class="movies-header">
-          <h2>Movies</h2>
+          <h2 data-i18n="movies">Movies</h2>
           <div class="movies-controls">
             <select id="movies-source-select" class="source-select">
-              <option value="">All Sources</option>
+              <option value="" data-i18n="all_sources">All Sources</option>
             </select>
             <select id="movies-category-select" class="source-select">
-              <option value="">All Categories</option>
+              <option value="" data-i18n="all_categories">All Categories</option>
             </select>
             <div class="search-wrapper">
-              <input type="text" id="movies-search" placeholder="Search movies..." class="search-input">
-              <button type="button" class="search-clear" title="Clear search">&times;</button>
+              <input type="text" id="movies-search" placeholder="Search movies..." data-i18n-placeholder="search_movies" class="search-input">
+              <button type="button" class="search-clear" title="Clear search" data-i18n-title="clear_search">&times;</button>
             </div>
-            <button id="movies-favorites-btn" class="btn btn-icon btn-ghost" title="Show Favorites Only">
+            <button id="movies-favorites-btn" class="btn btn-icon btn-ghost" title="Show Favorites Only" data-i18n-title="show_favorites_only">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                 <path
                   d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-              </svg> Favorites
+              </svg> <span data-i18n="favorites">Favorites</span>
             </button>
           </div>
         </div>
         <div id="movies-grid" class="movies-grid">
           <div class="empty-state">
-            <p>Loading movies...</p>
+            <p data-i18n="loading_movies">Loading movies...</p>
           </div>
         </div>
       </div>
@@ -381,23 +381,23 @@
       <!-- Series Page -->
       <div id="page-series" class="page">
         <div class="series-header">
-          <h2>Series</h2>
+          <h2 data-i18n="series">Series</h2>
           <div class="series-controls">
             <select id="series-source-select" class="source-select">
-              <option value="">All Sources</option>
+              <option value="" data-i18n="all_sources">All Sources</option>
             </select>
             <select id="series-category-select" class="source-select">
-              <option value="">All Categories</option>
+              <option value="" data-i18n="all_categories">All Categories</option>
             </select>
             <div class="search-wrapper">
-              <input type="text" id="series-search" placeholder="Search series..." class="search-input">
-              <button type="button" class="search-clear" title="Clear search">&times;</button>
+              <input type="text" id="series-search" placeholder="Search series..." data-i18n-placeholder="search_series" class="search-input">
+              <button type="button" class="search-clear" title="Clear search" data-i18n-title="clear_search">&times;</button>
             </div>
-            <button id="series-favorites-btn" class="btn btn-icon btn-ghost" title="Show Favorites Only">
+            <button id="series-favorites-btn" class="btn btn-icon btn-ghost" title="Show Favorites Only" data-i18n-title="show_favorites_only">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                 <path
                   d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-              </svg> Favorites
+              </svg> <span data-i18n="favorites">Favorites</span>
             </button>
           </div>
         </div>
@@ -405,12 +405,12 @@
         <div class="series-content">
           <div id="series-grid" class="series-grid">
             <div class="empty-state">
-              <p>Loading series...</p>
+              <p data-i18n="loading_series">Loading series...</p>
             </div>
           </div>
           <!-- Series details panel (seasons/episodes) -->
           <div id="series-details" class="series-details hidden">
-            <button class="series-back-btn">← Back to Series</button>
+            <button class="series-back-btn" data-i18n="back_to_series">← Back to Series</button>
             <div class="series-details-header">
               <img id="series-poster" src="" alt="" class="series-poster">
               <div class="series-info">
@@ -426,95 +426,95 @@
       <!-- Settings Page -->
       <div id="page-settings" class="page">
         <div class="settings-container">
-          <h2>Settings</h2>
+          <h2 data-i18n="settings">Settings</h2>
 
           <!-- Tabs -->
           <div class="tabs">
-            <button class="tab active" data-tab="sources">Sources</button>
-            <button class="tab" data-tab="player">Player</button>
-            <button class="tab" data-tab="transcode">Transcoding</button>
-            <button class="tab" data-tab="content">Manage Content</button>
-            <button class="tab" data-tab="users" id="users-tab" style="display:none;">Users</button>
+            <button class="tab active" data-tab="sources" data-i18n="sources">Sources</button>
+            <button class="tab" data-tab="player" data-i18n="player">Player</button>
+            <button class="tab" data-tab="transcode" data-i18n="transcoding">Transcoding</button>
+            <button class="tab" data-tab="content" data-i18n="manage_content">Manage Content</button>
+            <button class="tab" data-tab="users" id="users-tab" style="display:none;" data-i18n="users">Users</button>
           </div>
 
           <!-- Sources Tab -->
           <div id="tab-sources" class="tab-content active">
             <div class="source-section">
               <div class="section-header">
-                <h3>Xtream Connections</h3>
-                <button class="btn btn-primary" id="add-xtream">+ Add Xtream</button>
+                <h3 data-i18n="xtream_connections">Xtream Connections</h3>
+                <button class="btn btn-primary" id="add-xtream" data-i18n="add_xtream">+ Add Xtream</button>
               </div>
               <div id="xtream-list" class="source-list"></div>
             </div>
 
             <div class="source-section">
               <div class="section-header">
-                <h3>M3U Playlists</h3>
-                <button class="btn btn-primary" id="add-m3u">+ Add M3U</button>
+                <h3 data-i18n="m3u_playlists">M3U Playlists</h3>
+                <button class="btn btn-primary" id="add-m3u" data-i18n="add_m3u">+ Add M3U</button>
               </div>
               <div id="m3u-list" class="source-list"></div>
             </div>
 
             <div class="source-section">
               <div class="section-header">
-                <h3>EPG Sources</h3>
-                <button class="btn btn-primary" id="add-epg">+ Add EPG</button>
+                <h3 data-i18n="epg_sources">EPG Sources</h3>
+                <button class="btn btn-primary" id="add-epg" data-i18n="add_epg">+ Add EPG</button>
               </div>
               <div id="epg-list" class="source-list"></div>
             </div>
 
             <div class="source-section">
               <div class="section-header">
-                <h3>EPG Data Settings</h3>
+                <h3 data-i18n="epg_data_settings">EPG Data Settings</h3>
               </div>
               <div class="setting-item">
                 <div class="setting-info">
-                  <label class="setting-label" for="epg-refresh-interval">Auto-refresh EPG data</label>
+                  <label class="setting-label" for="epg-refresh-interval" data-i18n="auto_refresh_epg_data">Auto-refresh EPG data</label>
                 </div>
                 <select id="epg-refresh-interval" class="setting-control">
-                  <option value="1">1 hour</option>
-                  <option value="2">2 hours</option>
-                  <option value="4">4 hours</option>
-                  <option value="12">12 hours</option>
-                  <option value="24" selected>24 hours</option>
-                  <option value="0">Manual only</option>
+                  <option value="1" data-i18n="1_hour">1 hour</option>
+                  <option value="2" data-i18n="2_hours">2 hours</option>
+                  <option value="4" data-i18n="4_hours">4 hours</option>
+                  <option value="12" data-i18n="12_hours">12 hours</option>
+                  <option value="24" selected data-i18n="24_hours">24 hours</option>
+                  <option value="0" data-i18n="manual_only">Manual only</option>
                 </select>
               </div>
               <div class="setting-item">
                 <div class="setting-info">
-                  <span class="setting-label">Last refreshed</span>
+                  <span class="setting-label" data-i18n="last_refreshed">Last refreshed</span>
                 </div>
-                <span id="epg-last-refreshed" class="hint">Never</span>
+                <span id="epg-last-refreshed" class="hint" data-i18n="never">Never</span>
               </div>
-              <p class="hint">Use the <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
+              <p class="hint"><span data-i18n="use_the">Use the</span> <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
                   class="icon" style="width: 1em; height: 1em; vertical-align: middle;">
                   <path
                     d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z" />
-                </svg> button next to EPG sources for manual refresh</p>
+                </svg> <span data-i18n="button_next_to_epg_sources_for_manual_refresh">button next to EPG sources for manual refresh</span></p>
             </div>
           </div>
 
           <!-- Player Tab -->
           <div id="tab-player" class="tab-content">
             <div class="settings-section">
-              <h3>Keyboard Controls</h3>
+              <h3 data-i18n="keyboard_controls">Keyboard Controls</h3>
               <div class="setting-item">
                 <label class="setting-toggle">
                   <input type="checkbox" id="setting-arrow-keys" checked>
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Arrow keys change channels</span>
-                  <span class="setting-hint">When enabled, ↑/↓ change channels and ←/→ adjust volume</span>
+                  <span class="setting-label" data-i18n="arrow_keys_change_channels">Arrow keys change channels</span>
+                  <span class="setting-hint" data-i18n="when_enabled_change_channels_and_adjust">When enabled, ↑/↓ change channels and ←/→ adjust volume</span>
                 </div>
               </div>
             </div>
 
             <div class="settings-section">
-              <h3>Now Playing Overlay</h3>
+              <h3 data-i18n="now_playing_overlay">Now Playing Overlay</h3>
               <div class="setting-item">
                 <div class="setting-info">
-                  <label class="setting-label" for="setting-overlay-duration">Display duration (seconds)</label>
+                  <label class="setting-label" for="setting-overlay-duration" data-i18n="display_duration_seconds">Display duration (seconds)</label>
                 </div>
                 <input type="number" id="setting-overlay-duration" class="setting-control" min="1" max="30"
                   value="5">
@@ -522,9 +522,9 @@
             </div>
 
             <div class="settings-section">
-              <h3>Volume Settings</h3>
+              <h3 data-i18n="volume_settings">Volume Settings</h3>
               <div class="setting-item">
-                <label for="setting-default-volume">Default Volume</label>
+                <label for="setting-default-volume" data-i18n="default_volume">Default Volume</label>
                 <div class="volume-slider-container">
                   <input type="range" id="setting-default-volume" class="volume-slider" min="0" max="100" value="80">
                   <span id="volume-value">80%</span>
@@ -536,36 +536,36 @@
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Remember Last Volume</span>
-                  <span class="setting-hint">When enabled, volume persists between sessions</span>
+                  <span class="setting-label" data-i18n="remember_last_volume">Remember Last Volume</span>
+                  <span class="setting-hint" data-i18n="when_enabled_volume_persists_between_sessions">When enabled, volume persists between sessions</span>
                 </div>
               </div>
             </div>
 
-            <div class="settings-section">
-              <h3>Playback</h3>
+            <div class="settings-section" id="playback-settings">
+              <h3 data-i18n="playback">Playback</h3>
               <div class="setting-item">
                 <label class="setting-toggle">
                   <input type="checkbox" id="setting-autoplay-next">
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Auto-play Next Episode</span>
-                  <span class="setting-hint">Automatically play the next episode when one ends</span>
+                  <span class="setting-label" data-i18n="auto_play_next_episode">Auto-play Next Episode</span>
+                  <span class="setting-hint" data-i18n="automatically_play_the_next_episode_when_one">Automatically play the next episode when one ends</span>
                 </div>
               </div>
             </div>
 
             <div class="settings-section">
-              <h3>Keyboard Shortcuts</h3>
+              <h3 data-i18n="keyboard_shortcuts">Keyboard Shortcuts</h3>
               <div class="shortcuts-grid">
-                <div class="shortcut"><kbd>↑</kbd> / <kbd>↓</kbd> Channel up/down (or volume)</div>
-                <div class="shortcut"><kbd>←</kbd> / <kbd>→</kbd> Volume down/up (when arrows = channels)</div>
-                <div class="shortcut"><kbd>Space</kbd> / <kbd>K</kbd> Play/Pause</div>
-                <div class="shortcut"><kbd>F</kbd> Fullscreen</div>
-                <div class="shortcut"><kbd>M</kbd> Mute/Unmute</div>
-                <div class="shortcut"><kbd>I</kbd> Toggle info overlay</div>
-                <div class="shortcut"><kbd>PgUp</kbd> / <kbd>PgDn</kbd> Channel up/down</div>
+                <div class="shortcut"><kbd>↑</kbd> / <kbd>↓</kbd> <span data-i18n="channel_up_down_or_volume">Channel up/down (or volume)</span></div>
+                <div class="shortcut"><kbd>←</kbd> / <kbd>→</kbd> <span data-i18n="volume_down_up_when_arrows_channels">Volume down/up (when arrows = channels)</span></div>
+                <div class="shortcut"><kbd data-i18n="space">Space</kbd> / <kbd data-i18n="k">K</kbd> <span data-i18n="play_pause">Play/Pause</span></div>
+                <div class="shortcut"><kbd data-i18n="f">F</kbd> <span data-i18n="fullscreen">Fullscreen</span></div>
+                <div class="shortcut"><kbd data-i18n="m">M</kbd> <span data-i18n="mute_unmute">Mute/Unmute</span></div>
+                <div class="shortcut"><kbd data-i18n="i">I</kbd> <span data-i18n="toggle_info_overlay">Toggle info overlay</span></div>
+                <div class="shortcut"><kbd data-i18n="pgup">PgUp</kbd> / <kbd data-i18n="pgdn">PgDn</kbd> <span data-i18n="channel_up_down">Channel up/down</span></div>
               </div>
             </div>
           </div>
@@ -573,115 +573,115 @@
           <!-- Transcoding Tab -->
           <div id="tab-transcode" class="tab-content">
             <div class="settings-section">
-              <h3>Detected Hardware</h3>
+              <h3 data-i18n="detected_hardware">Detected Hardware</h3>
               <div id="hw-info-container" class="hw-info-container">
-                <p class="hint">Loading hardware information...</p>
+                <p class="hint" data-i18n="loading_hardware_information">Loading hardware information...</p>
               </div>
             </div>
 
             <div class="settings-section">
-              <h3>Encoder Settings</h3>
+              <h3 data-i18n="encoder_settings">Encoder Settings</h3>
               <div class="setting-item">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Hardware Encoder</span>
-                  <span class="setting-hint">Select which GPU encoder to use for transcoding. Auto will use the best
+                  <span class="setting-label" data-i18n="hardware_encoder">Hardware Encoder</span>
+                  <span class="setting-hint" data-i18n="select_which_gpu_encoder_to_use_for_transcoding">Select which GPU encoder to use for transcoding. Auto will use the best
                     available.</span>
                 </div>
                 <select id="setting-hw-encoder" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="auto">Auto (Recommended)</option>
-                  <option value="nvenc">NVIDIA NVENC</option>
-                  <option value="amf">AMD AMF</option>
-                  <option value="qsv">Intel QuickSync</option>
-                  <option value="vaapi">VAAPI (Linux)</option>
-                  <option value="software">Software (CPU)</option>
+                  <option value="auto" data-i18n="auto_recommended">Auto (Recommended)</option>
+                  <option value="nvenc" data-i18n="nvidia_nvenc">NVIDIA NVENC</option>
+                  <option value="amf" data-i18n="amd_amf">AMD AMF</option>
+                  <option value="qsv" data-i18n="intel_quicksync">Intel QuickSync</option>
+                  <option value="vaapi" data-i18n="vaapi_linux">VAAPI (Linux)</option>
+                  <option value="software" data-i18n="software_cpu">Software (CPU)</option>
                 </select>
               </div>
               <div class="setting-item">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Max Resolution</span>
-                  <span class="setting-hint">Limit transcoded output resolution. Lower = faster, more
+                  <span class="setting-label" data-i18n="max_resolution">Max Resolution</span>
+                  <span class="setting-hint" data-i18n="limit_transcoded_output_resolution_lower_faster">Limit transcoded output resolution. Lower = faster, more
                     compatible.</span>
                 </div>
                 <select id="setting-max-resolution" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="4k">4K (2160p)</option>
-                  <option value="1080p" selected>1080p (Full HD)</option>
-                  <option value="720p">720p (HD)</option>
-                  <option value="480p">480p (SD)</option>
+                  <option value="4k" data-i18n="4k_2160p">4K (2160p)</option>
+                  <option value="1080p" selected data-i18n="1080p_full_hd">1080p (Full HD)</option>
+                  <option value="720p" data-i18n="720p_hd">720p (HD)</option>
+                  <option value="480p" data-i18n="480p_sd">480p (SD)</option>
                 </select>
               </div>
               <div class="setting-item">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Quality Preset</span>
-                  <span class="setting-hint">Higher quality uses more bandwidth and CPU/GPU.</span>
+                  <span class="setting-label" data-i18n="quality_preset">Quality Preset</span>
+                  <span class="setting-hint" data-i18n="higher_quality_uses_more_bandwidth_and_cpu_gpu">Higher quality uses more bandwidth and CPU/GPU.</span>
                 </div>
                 <select id="setting-quality" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="high">High</option>
-                  <option value="medium" selected>Medium</option>
-                  <option value="low">Low (Fastest)</option>
+                  <option value="high" data-i18n="high">High</option>
+                  <option value="medium" selected data-i18n="medium">Medium</option>
+                  <option value="low" data-i18n="low_fastest">Low (Fastest)</option>
                 </select>
               </div>
               <div class="setting-item">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Audio Mix Preset</span>
-                  <span class="setting-hint">How multi-channel audio (5.1/7.1) is mixed down to stereo for browser
+                  <span class="setting-label" data-i18n="audio_mix_preset">Audio Mix Preset</span>
+                  <span class="setting-hint" data-i18n="how_multi_channel_audio_5_1_7_1_is_mixed_down">How multi-channel audio (5.1/7.1) is mixed down to stereo for browser
                     playback.</span>
                 </div>
                 <select id="setting-audio-mix" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="auto">Auto (Smart Copy/ITU)</option>
-                  <option value="itu">ITU-R BS.775 (Balanced)</option>
-                  <option value="night">Night Mode (Dialogue Boost)</option>
-                  <option value="cinematic">Cinematic (Wide)</option>
-                  <option value="passthrough">Passthrough (Copy)</option>
+                  <option value="auto" data-i18n="auto_smart_copy_itu">Auto (Smart Copy/ITU)</option>
+                  <option value="itu" data-i18n="itu_r_bs_775_balanced">ITU-R BS.775 (Balanced)</option>
+                  <option value="night" data-i18n="night_mode_dialogue_boost">Night Mode (Dialogue Boost)</option>
+                  <option value="cinematic" data-i18n="cinematic_wide">Cinematic (Wide)</option>
+                  <option value="passthrough" data-i18n="passthrough_copy">Passthrough (Copy)</option>
                 </select>
               </div>
             </div>
 
             <div class="settings-section">
-              <h3>Upscaling</h3>
+              <h3 data-i18n="upscaling">Upscaling</h3>
               <div class="setting-item">
                 <label class="setting-toggle">
                   <input type="checkbox" id="setting-upscale-enabled">
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Enable Upscaling</span>
-                  <span class="setting-hint">Upscale lower-resolution content to a higher resolution during
+                  <span class="setting-label" data-i18n="enable_upscaling">Enable Upscaling</span>
+                  <span class="setting-hint" data-i18n="upscale_lower_resolution_content_to_a_higher">Upscale lower-resolution content to a higher resolution during
                     transcoding.</span>
                 </div>
               </div>
               <div class="setting-item" id="upscale-method-container" style="display: none;">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Upscale Method</span>
-                  <span class="setting-hint">Hardware is faster; Software (Lanczos) is higher quality.</span>
+                  <span class="setting-label" data-i18n="upscale_method">Upscale Method</span>
+                  <span class="setting-hint" data-i18n="hardware_is_faster_software_lanczos_is_higher">Hardware is faster; Software (Lanczos) is higher quality.</span>
                 </div>
                 <select id="setting-upscale-method" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="hardware">Hardware (GPU)</option>
-                  <option value="software">Software (Lanczos)</option>
+                  <option value="hardware" data-i18n="hardware_gpu">Hardware (GPU)</option>
+                  <option value="software" data-i18n="software_lanczos">Software (Lanczos)</option>
                 </select>
               </div>
               <div class="setting-item" id="upscale-target-container" style="display: none;">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Upscale Target</span>
-                  <span class="setting-hint">Target resolution for upscaled output.</span>
+                  <span class="setting-label" data-i18n="upscale_target">Upscale Target</span>
+                  <span class="setting-hint" data-i18n="target_resolution_for_upscaled_output">Target resolution for upscaled output.</span>
                 </div>
                 <select id="setting-upscale-target" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="720p">720p (HD)</option>
-                  <option value="1080p" selected>1080p (Full HD)</option>
-                  <option value="4k">4K (2160p)</option>
+                  <option value="720p" data-i18n="720p_hd">720p (HD)</option>
+                  <option value="1080p" selected data-i18n="1080p_full_hd">1080p (Full HD)</option>
+                  <option value="4k" data-i18n="4k_2160p">4K (2160p)</option>
                 </select>
               </div>
             </div>
 
             <div class="settings-section">
-              <h3>Stream Processing</h3>
+              <h3 data-i18n="stream_processing">Stream Processing</h3>
               <div class="setting-item">
                 <label class="setting-toggle">
                   <input type="checkbox" id="setting-auto-transcode-tc">
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Auto Transcode (Smart)</span>
-                  <span class="setting-hint">Automatically detect stream codecs and only transcode/remux when needed.
+                  <span class="setting-label" data-i18n="auto_transcode_smart">Auto Transcode (Smart)</span>
+                  <span class="setting-hint" data-i18n="automatically_detect_stream_codecs_and_only">Automatically detect stream codecs and only transcode/remux when needed.
                     Adds ~1-3s probe delay on first play.</span>
                 </div>
               </div>
@@ -691,8 +691,8 @@
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Force Audio Transcode</span>
-                  <span class="setting-hint">Transcode audio to AAC for browser compatibility. Enable if you get video
+                  <span class="setting-label" data-i18n="force_audio_transcode">Force Audio Transcode</span>
+                  <span class="setting-hint" data-i18n="transcode_audio_to_aac_for_browser">Transcode audio to AAC for browser compatibility. Enable if you get video
                     but no audio (fixes Dolby/AC3/EAC3).</span>
                 </div>
               </div>
@@ -702,8 +702,8 @@
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Force Video Transcode</span>
-                  <span class="setting-hint">Force full video transcoding (burn-in subtitles, incompatible video).
+                  <span class="setting-label" data-i18n="force_video_transcode">Force Video Transcode</span>
+                  <span class="setting-hint" data-i18n="force_full_video_transcoding_burn_in_subtitles">Force full video transcoding (burn-in subtitles, incompatible video).
                     Uses
                     HW encoder.</span>
                 </div>
@@ -714,59 +714,59 @@
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Force Remux</span>
-                  <span class="setting-hint">Remux streams to MP4 container. Enable for raw .ts streams from IPTV
+                  <span class="setting-label" data-i18n="force_remux">Force Remux</span>
+                  <span class="setting-hint" data-i18n="remux_streams_to_mp4_container_enable_for_raw">Remux streams to MP4 container. Enable for raw .ts streams from IPTV
                     middleware like m3u-editor or dispatcharr.</span>
                 </div>
               </div>
               <div class="setting-item">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Stream Output Format</span>
-                  <span class="setting-hint">Container format for Xtream streams. Try TS if you experience buffering
+                  <span class="setting-label" data-i18n="stream_output_format">Stream Output Format</span>
+                  <span class="setting-hint" data-i18n="container_format_for_xtream_streams_try_ts_if">Container format for Xtream streams. Try TS if you experience buffering
                     issues.</span>
                 </div>
                 <select id="setting-stream-format-tc" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="m3u8">HLS (m3u8) - Recommended</option>
-                  <option value="ts">MPEG-TS (ts) - Better buffer</option>
+                  <option value="m3u8" data-i18n="hls_m3u8_recommended">HLS (m3u8) - Recommended</option>
+                  <option value="ts" data-i18n="mpeg_ts_ts_better_buffer">MPEG-TS (ts) - Better buffer</option>
                 </select>
               </div>
             </div>
 
             <div class="settings-section">
-              <h3>HTTP Settings</h3>
+              <h3 data-i18n="http_settings">HTTP Settings</h3>
               <div class="setting-item">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">User-Agent</span>
-                  <span class="setting-hint">HTTP User-Agent for stream requests. Try VLC if your provider blocks
+                  <span class="setting-label" data-i18n="user_agent">User-Agent</span>
+                  <span class="setting-hint" data-i18n="http_user_agent_for_stream_requests_try_vlc_if">HTTP User-Agent for stream requests. Try VLC if your provider blocks
                     Chrome.</span>
                 </div>
                 <select id="setting-user-agent-tc" class="source-select" style="width: auto; min-width: 200px;">
-                  <option value="chrome">Chrome (Default)</option>
-                  <option value="vlc">VLC</option>
-                  <option value="tivimate">TiviMate</option>
-                  <option value="custom">Custom...</option>
+                  <option value="chrome" data-i18n="chrome_default">Chrome (Default)</option>
+                  <option value="vlc" data-i18n="vlc">VLC</option>
+                  <option value="tivimate" data-i18n="tivimate">TiviMate</option>
+                  <option value="custom" data-i18n="custom">Custom...</option>
                 </select>
               </div>
               <div class="setting-item" id="custom-user-agent-container-tc" style="display: none;">
                 <div class="setting-info" style="flex: 1;">
-                  <span class="setting-label">Custom User-Agent</span>
-                  <span class="setting-hint">Enter your own User-Agent string.</span>
+                  <span class="setting-label" data-i18n="custom_user_agent">Custom User-Agent</span>
+                  <span class="setting-hint" data-i18n="enter_your_own_user_agent_string">Enter your own User-Agent string.</span>
                 </div>
                 <input type="text" id="setting-user-agent-custom-tc" class="search-input" style="width: 300px;"
-                  placeholder="Custom User-Agent string...">
+                  placeholder="Custom User-Agent string..." data-i18n-placeholder="custom_user_agent_string">
               </div>
             </div>
 
             <div class="settings-section">
-              <h3>Network</h3>
+              <h3 data-i18n="network">Network</h3>
               <div class="setting-item">
                 <label class="setting-toggle">
                   <input type="checkbox" id="setting-force-proxy-tc">
                   <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                  <span class="setting-label">Force Backend Proxy</span>
-                  <span class="setting-hint">Route all streams through the server to bypass CORS restrictions. Enable if
+                  <span class="setting-label" data-i18n="force_backend_proxy">Force Backend Proxy</span>
+                  <span class="setting-hint" data-i18n="route_all_streams_through_the_server_to_bypass">Route all streams through the server to bypass CORS restrictions. Enable if
                     streams don't play directly.</span>
                 </div>
               </div>
@@ -778,30 +778,30 @@
             <div class="content-browser">
               <div class="content-browser-header">
                 <div class="content-type-toggle">
-                  <button class="btn btn-sm active" id="content-type-channels">Channels</button>
-                  <button class="btn btn-sm" id="content-type-movies">Movies</button>
-                  <button class="btn btn-sm" id="content-type-series">Series</button>
+                  <button class="btn btn-sm active" id="content-type-channels" data-i18n="channels">Channels</button>
+                  <button class="btn btn-sm" id="content-type-movies" data-i18n="movies">Movies</button>
+                  <button class="btn btn-sm" id="content-type-series" data-i18n="series">Series</button>
                 </div>
                 <select id="content-source-select" class="source-select">
-                  <option value="">Select a source...</option>
+                  <option value="" data-i18n="select_a_source">Select a source...</option>
                 </select>
                 <div class="search-wrapper">
-                  <input type="text" id="content-search" placeholder="Search groups/channels..." class="search-input">
-                  <button type="button" class="search-clear" title="Clear search">&times;</button>
+                  <input type="text" id="content-search" placeholder="Search groups/channels..." data-i18n-placeholder="search_groups_channels" class="search-input">
+                  <button type="button" class="search-clear" title="Clear search" data-i18n-title="clear_search">&times;</button>
                 </div>
                 <div class="content-actions">
-                  <button class="btn btn-sm btn-secondary" id="content-show-all">Show All</button>
-                  <button class="btn btn-sm btn-secondary" id="content-hide-all">Hide All</button>
+                  <button class="btn btn-sm btn-secondary" id="content-show-all" data-i18n="show_all">Show All</button>
+                  <button class="btn btn-sm btn-secondary" id="content-hide-all" data-i18n="hide_all">Hide All</button>
                   <button class="btn btn-sm btn-primary" id="content-save"><svg xmlns="http://www.w3.org/2000/svg"
                       viewBox="0 0 24 24" fill="currentColor" class="icon">
                       <path
                         d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z" />
-                    </svg> Save Changes</button>
+                    </svg> <span data-i18n="save_changes">Save Changes</span></button>
                 </div>
               </div>
-              <p class="hint" style="margin-bottom: var(--space-sm);">✓ Checked = Visible, ☐ Unchecked = Hidden</p>
+              <p class="hint" style="margin-bottom: var(--space-sm);" data-i18n="checked_visible_unchecked_hidden">✓ Checked = Visible, ☐ Unchecked = Hidden</p>
               <div id="content-tree" class="content-tree">
-                <p class="hint">Select a source to view groups and channels</p>
+                <p class="hint" data-i18n="select_a_source_to_view_groups_and_channels">Select a source to view groups and channels</p>
               </div>
             </div>
           </div>
@@ -809,48 +809,48 @@
           <!-- Users Tab (Admin Only) -->
           <div id="tab-users" class="tab-content">
             <div class="settings-section">
-              <h3>User Management</h3>
-              <p class="hint">Manage user accounts and permissions</p>
+              <h3 data-i18n="user_management">User Management</h3>
+              <p class="hint" data-i18n="manage_user_accounts_and_permissions">Manage user accounts and permissions</p>
 
               <div class="user-list-container">
                 <table class="user-table">
                   <thead>
                     <tr>
-                      <th>Username</th>
-                      <th>Email</th>
-                      <th>Role</th>
-                      <th>2FA</th>
-                      <th>Created</th>
-                      <th>Actions</th>
+                      <th data-i18n="username">Username</th>
+                      <th data-i18n="email">Email</th>
+                      <th data-i18n="role">Role</th>
+                      <th data-i18n="2fa">2FA</th>
+                      <th data-i18n="created">Created</th>
+                      <th data-i18n="actions">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="user-list">
                     <tr>
-                      <td colspan="4" class="hint">Loading users...</td>
+                      <td colspan="4" class="hint" data-i18n="loading_users">Loading users...</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
               <div class="add-user-section">
-                <h4>Add New User</h4>
+                <h4 data-i18n="add_new_user">Add New User</h4>
                 <form id="add-user-form" class="user-form">
                   <div class="form-group">
-                    <label for="new-username">Username</label>
+                    <label for="new-username" data-i18n="username">Username</label>
                     <input type="text" id="new-username" name="username" class="form-input" required>
                   </div>
                   <div class="form-group">
-                    <label for="new-password">Password</label>
+                    <label for="new-password" data-i18n="password">Password</label>
                     <input type="password" id="new-password" name="password" class="form-input" required minlength="6">
                   </div>
                   <div class="form-group">
-                    <label for="new-role">Role</label>
+                    <label for="new-role" data-i18n="role">Role</label>
                     <select id="new-role" name="role" class="form-input" required>
-                      <option value="viewer">Viewer</option>
-                      <option value="admin">Admin</option>
+                      <option value="viewer" data-i18n="viewer">Viewer</option>
+                      <option value="admin" data-i18n="admin">Admin</option>
                     </select>
                   </div>
-                  <button type="submit" class="btn btn-primary">Add User</button>
+                  <button type="submit" class="btn btn-primary" data-i18n="add_user">Add User</button>
                 </form>
               </div>
             </div>
@@ -868,7 +868,7 @@
           <div class="watch-overlay" id="watch-overlay">
             <!-- Top Bar: Back + Title -->
             <div class="watch-top-bar vod-header">
-              <button class="watch-back-btn" id="watch-back-btn" title="Back">
+              <button class="watch-back-btn" id="watch-back-btn" title="Back" data-i18n-title="back">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                   <path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
                 </svg>
@@ -878,7 +878,7 @@
                 <p class="watch-subtitle" id="watch-subtitle"></p>
               </div>
               <div class="player-badges">
-                <div class="transcode-status hidden" id="watch-transcode-status">Direct</div>
+                <div class="transcode-status hidden" id="watch-transcode-status" data-i18n="direct">Direct</div>
                 <div class="quality-badge hidden" id="watch-quality-badge"></div>
               </div>
             </div>
@@ -902,13 +902,13 @@
                 <input type="range" class="watch-progress" id="watch-progress" min="0" max="100" value="0" step="0.1">
               </div>
               <div class="watch-controls">
-                <button class="watch-btn" id="watch-skip-back" title="Back 10 seconds">
+                <button class="watch-btn" id="watch-skip-back" title="Back 10 seconds" data-i18n-title="back_10_seconds">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                     <path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z" />
                   </svg>
                   <span class="skip-label">10</span>
                 </button>
-                <button class="watch-btn watch-btn-lg" id="watch-play-pause" title="Play/Pause">
+                <button class="watch-btn watch-btn-lg" id="watch-play-pause" title="Play/Pause" data-i18n-title="play_pause">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
                     class="icon icon-play">
                     <path d="M8 5v14l11-7z" />
@@ -918,14 +918,14 @@
                     <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
                   </svg>
                 </button>
-                <button class="watch-btn" id="watch-skip-fwd" title="Forward 10 seconds">
+                <button class="watch-btn" id="watch-skip-fwd" title="Forward 10 seconds" data-i18n-title="forward_10_seconds">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                     <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z" />
                   </svg>
                   <span class="skip-label">10</span>
                 </button>
                 <div class="watch-spacer"></div>
-                <button class="watch-btn" id="watch-mute" title="Mute">
+                <button class="watch-btn" id="watch-mute" title="Mute" data-i18n-title="mute">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon icon-vol">
                     <path
                       d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
@@ -939,33 +939,33 @@
                 <input type="range" class="watch-volume" id="watch-volume" min="0" max="100" value="80">
                 <!-- Captions Button -->
                 <div class="watch-captions-wrapper">
-                  <button class="watch-btn" id="watch-captions-btn" title="Captions">
+                  <button class="watch-btn" id="watch-captions-btn" title="Captions" data-i18n-title="captions">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                       <path
                         d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z" />
                     </svg>
                   </button>
                   <div class="watch-captions-menu hidden" id="watch-captions-menu">
-                    <div class="captions-menu-title">Subtitles</div>
+                    <div class="captions-menu-title" data-i18n="subtitles">Subtitles</div>
                     <div class="captions-menu-list" id="watch-captions-list">
-                      <button class="captions-option active" data-index="-1">Off</button>
+                      <button class="captions-option active" data-index="-1" data-i18n="off">Off</button>
                     </div>
                   </div>
                 </div>
-                <button class="watch-btn" id="watch-pip" title="Picture-in-Picture">
+                <button class="watch-btn" id="watch-pip" title="Picture-in-Picture" data-i18n-title="picture_in_picture">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                     <path
                       d="M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z" />
                   </svg>
                 </button>
-                <button class="watch-btn" id="watch-fullscreen" title="Fullscreen">
+                <button class="watch-btn" id="watch-fullscreen" title="Fullscreen" data-i18n-title="fullscreen">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                     <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
                   </svg>
                 </button>
                 <!-- Overflow Menu -->
                 <div class="player-overflow-wrapper">
-                  <button class="watch-btn" id="watch-overflow" title="More options">
+                  <button class="watch-btn" id="watch-overflow" title="More options" data-i18n-title="more_options">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                       <path
                         d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" />
@@ -977,7 +977,7 @@
                         <path
                           d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" />
                       </svg>
-                      Copy Stream URL
+                      <span data-i18n="copy_stream_url">Copy Stream URL</span>
                     </button>
                   </div>
                 </div>
@@ -986,7 +986,7 @@
 
             <!-- Scroll Indicator -->
             <div class="watch-scroll-hint" id="watch-scroll-hint">
-              <span>Scroll for details</span>
+              <span data-i18n="scroll_for_details">Scroll for details</span>
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                 <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z" />
               </svg>
@@ -996,12 +996,12 @@
           <!-- Next Episode Panel -->
           <div class="watch-next-episode hidden" id="watch-next-episode">
             <div class="next-info">
-              <p class="next-label">Up Next</p>
+              <p class="next-label" data-i18n="up_next">Up Next</p>
               <h4 id="next-episode-title"></h4>
             </div>
             <span class="next-countdown" id="next-countdown">10</span>
-            <button class="btn btn-primary btn-sm" id="next-play-now">Play Now</button>
-            <button class="btn btn-ghost btn-sm" id="next-cancel">Cancel</button>
+            <button class="btn btn-primary btn-sm" id="next-play-now" data-i18n="play_now">Play Now</button>
+            <button class="btn btn-ghost btn-sm" id="next-cancel" data-i18n="cancel">Cancel</button>
           </div>
         </section>
 
@@ -1023,7 +1023,7 @@
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon">
                     <path d="M8 5v14l11-7z" />
                   </svg>
-                  <span id="watch-play-btn-text">Play</span>
+                  <span id="watch-play-btn-text" data-i18n="play">Play</span>
                 </button>
                 <button class="btn btn-ghost" id="watch-favorite-btn">
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -1036,7 +1036,7 @@
                     <path
                       d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
                   </svg>
-                  <span>Favorite</span>
+                  <span data-i18n="favorite">Favorite</span>
                 </button>
               </div>
             </div>
@@ -1044,7 +1044,7 @@
 
           <!-- Movies: Recommended Section -->
           <div class="watch-recommended hidden" id="watch-recommended">
-            <h3>More Like This</h3>
+            <h3 data-i18n="more_like_this">More Like This</h3>
             <div class="watch-recommended-grid" id="watch-recommended-grid">
               <!-- Movie cards inserted dynamically -->
             </div>
@@ -1052,7 +1052,7 @@
 
           <!-- Series: Seasons & Episodes -->
           <div class="watch-episodes hidden" id="watch-episodes">
-            <h3>Episodes</h3>
+            <h3 data-i18n="episodes">Episodes</h3>
             <div class="watch-seasons" id="watch-seasons">
               <!-- Season accordions inserted dynamically -->
             </div>
@@ -1067,7 +1067,7 @@
   <div id="modal" class="modal">
     <div class="modal-content">
       <div class="modal-header">
-        <h3 id="modal-title">Modal</h3>
+        <h3 id="modal-title" data-i18n="modal">Modal</h3>
         <button class="modal-close">&times;</button>
       </div>
       <div id="modal-body" class="modal-body"></div>
@@ -1080,19 +1080,19 @@
     <button class="context-item" data-action="play"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
         fill="currentColor" class="icon">
         <path d="M8 5v14l11-7z" />
-      </svg> Play</button>
+      </svg> <span data-i18n="play">Play</span></button>
     <button class="context-item" data-action="hide"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
         fill="currentColor" class="icon">
         <path
           d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-4.01.7l2.16 2.16C10.85 7.18 11.4 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z" />
-      </svg> Hide</button>
+      </svg> <span data-i18n="hide">Hide</span></button>
   </div>
 
   <!-- Edit User Modal -->
   <div class="modal-overlay" id="edit-user-modal">
     <div class="modal">
       <div class="modal-header">
-        <h3 class="modal-title">Edit User</h3>
+        <h3 class="modal-title" data-i18n="edit_user">Edit User</h3>
         <button class="modal-close" id="edit-user-close">&times;</button>
       </div>
       <div class="modal-body">
@@ -1100,33 +1100,33 @@
           <input type="hidden" id="edit-user-id">
 
           <div class="modal-form-group">
-            <label for="edit-username">Username</label>
+            <label for="edit-username" data-i18n="username">Username</label>
             <input type="text" id="edit-username" name="username" class="form-input" required>
           </div>
 
           <div class="modal-form-group">
-            <label for="edit-email">Email</label>
-            <input type="text" id="edit-email" class="form-input" readonly disabled placeholder="No email associated">
+            <label for="edit-email" data-i18n="email">Email</label>
+            <input type="text" id="edit-email" class="form-input" readonly disabled placeholder="No email associated" data-i18n-placeholder="no_email_associated">
           </div>
 
           <div class="modal-form-group">
-            <label for="edit-role">Role</label>
+            <label for="edit-role" data-i18n="role">Role</label>
             <select id="edit-role" name="role" class="form-input" required>
-              <option value="viewer">Viewer</option>
-              <option value="admin">Admin</option>
+              <option value="viewer" data-i18n="viewer">Viewer</option>
+              <option value="admin" data-i18n="admin">Admin</option>
             </select>
           </div>
 
           <div class="modal-form-group">
-            <label for="edit-password">New Password</label>
+            <label for="edit-password" data-i18n="new_password">New Password</label>
             <input type="password" id="edit-password" name="password" class="form-input"
-              placeholder="Leave blank to keep current">
-            <p class="hint" id="edit-password-hint" style="margin-top: 4px;">Optional. Leave blank to keep unchanged.
+              placeholder="Leave blank to keep current" data-i18n-placeholder="leave_blank_to_keep_current">
+            <p class="hint" id="edit-password-hint" style="margin-top: 4px;" data-i18n="optional_leave_blank_to_keep_unchanged">Optional. Leave blank to keep unchanged.
             </p>
           </div>
 
           <div class="modal-form-group hidden" id="oidc-info-group">
-            <label>OIDC Provider ID</label>
+            <label data-i18n="oidc_provider_id">OIDC Provider ID</label>
             <code id="edit-oidc-id"
               style="font-size: 0.8rem; color: var(--color-text-muted); padding: 4px; background: rgba(0,0,0,0.3); border-radius: 4px; display: block;"></code>
           </div>
@@ -1134,22 +1134,22 @@
           <!-- 2FA section -->
           <div class="modal-form-group" id="edit-totp-group" style="border-top:1px solid var(--color-border);padding-top:16px;margin-top:4px;">
             <label style="display:flex;align-items:center;gap:8px;">
-              Two-Factor Authentication
+              <span data-i18n="two_factor_authentication">Two-Factor Authentication</span>
               <span id="edit-totp-badge" class="user-badge" style="font-size:11px;"></span>
             </label>
 
             <!-- Setup flow -->
             <div id="edit-totp-setup" style="display:none;margin-top:12px;">
-              <p class="hint" style="margin-bottom:10px;">Scan the QR code with Google Authenticator, Authy, or similar. Then enter the 6-digit code to confirm.</p>
+              <p class="hint" style="margin-bottom:10px;" data-i18n="scan_the_qr_code_with_google_authenticator">Scan the QR code with Google Authenticator, Authy, or similar. Then enter the 6-digit code to confirm.</p>
               <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
                 <img id="edit-totp-qr" src="" alt="QR Code" style="width:140px;height:140px;border-radius:6px;background:#fff;padding:4px;flex-shrink:0;">
                 <div style="flex:1;min-width:180px;">
-                  <p class="hint" style="margin-bottom:4px;font-size:12px;">Manual key:</p>
+                  <p class="hint" style="margin-bottom:4px;font-size:12px;" data-i18n="manual_key">Manual key:</p>
                   <code id="edit-totp-secret" style="font-size:12px;word-break:break-all;color:var(--color-accent);display:block;margin-bottom:10px;"></code>
-                  <input type="text" id="edit-totp-code" class="form-input" inputmode="numeric" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" style="margin-bottom:8px;">
+                  <input type="text" id="edit-totp-code" class="form-input" inputmode="numeric" maxlength="6" placeholder="6-digit code" data-i18n-placeholder="6_digit_code" autocomplete="one-time-code" style="margin-bottom:8px;">
                   <div style="display:flex;gap:6px;">
-                    <button type="button" id="btn-edit-totp-confirm" class="btn btn-primary btn-sm">Enable 2FA</button>
-                    <button type="button" id="btn-edit-totp-cancel" class="btn btn-secondary btn-sm">Cancel</button>
+                    <button type="button" id="btn-edit-totp-confirm" class="btn btn-primary btn-sm" data-i18n="enable_2fa">Enable 2FA</button>
+                    <button type="button" id="btn-edit-totp-cancel" class="btn btn-secondary btn-sm" data-i18n="cancel">Cancel</button>
                   </div>
                   <p id="edit-totp-error" style="color:var(--color-error);font-size:12px;margin-top:6px;display:none;"></p>
                 </div>
@@ -1158,36 +1158,36 @@
 
             <!-- Reset 2FA flow (generates a new secret, never shows the current one) -->
             <div id="edit-totp-reset" style="display:none;margin-top:12px;">
-              <p class="hint" style="margin-bottom:10px;">This will invalidate the current 2FA secret immediately. The user must re-enroll with the new QR code.</p>
+              <p class="hint" style="margin-bottom:10px;" data-i18n="this_will_invalidate_the_current_2fa_secret">This will invalidate the current 2FA secret immediately. The user must re-enroll with the new QR code.</p>
               <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
                 <img id="edit-totp-reset-qr" src="" alt="QR Code" style="width:140px;height:140px;border-radius:6px;background:#fff;padding:4px;flex-shrink:0;">
                 <div style="flex:1;min-width:180px;">
-                  <p class="hint" style="margin-bottom:8px;font-size:12px;">Share this QR with the user to re-configure their authenticator app. The secret is not shown.</p>
-                  <button type="button" id="btn-edit-totp-reset-close" class="btn btn-secondary btn-sm">Close</button>
+                  <p class="hint" style="margin-bottom:8px;font-size:12px;" data-i18n="share_this_qr_with_the_user_to_re_configure">Share this QR with the user to re-configure their authenticator app. The secret is not shown.</p>
+                  <button type="button" id="btn-edit-totp-reset-close" class="btn btn-secondary btn-sm" data-i18n="close">Close</button>
                 </div>
               </div>
             </div>
 
             <!-- Recovery codes (shown once after 2FA is enabled) -->
             <div id="edit-totp-recovery" style="display:none;margin-top:12px;">
-              <p class="hint" style="margin-bottom:8px;font-weight:600;color:var(--color-warning);">Save these recovery codes now — they will not be shown again.</p>
-              <p class="hint" style="margin-bottom:8px;font-size:12px;">Each code can only be used once. Use them if you lose access to your authenticator app.</p>
+              <p class="hint" style="margin-bottom:8px;font-weight:600;color:var(--color-warning);" data-i18n="save_these_recovery_codes_now_they_will_not_be">Save these recovery codes now — they will not be shown again.</p>
+              <p class="hint" style="margin-bottom:8px;font-size:12px;" data-i18n="each_code_can_only_be_used_once_use_them_if_you">Each code can only be used once. Use them if you lose access to your authenticator app.</p>
               <pre id="edit-totp-recovery-codes" style="font-size:13px;background:var(--color-bg-tertiary);border:1px solid var(--color-border);border-radius:6px;padding:10px;white-space:pre-wrap;word-break:break-all;margin-bottom:8px;"></pre>
-              <button type="button" id="btn-edit-totp-recovery-done" class="btn btn-primary btn-sm">I have saved my codes</button>
+              <button type="button" id="btn-edit-totp-recovery-done" class="btn btn-primary btn-sm" data-i18n="i_have_saved_my_codes">I have saved my codes</button>
             </div>
 
             <!-- Action buttons (when setup not open) -->
             <div id="edit-totp-actions" style="margin-top:10px;display:flex;gap:8px;">
-              <button type="button" id="btn-edit-totp-setup" class="btn btn-secondary btn-sm" style="display:none;">Setup 2FA</button>
-              <button type="button" id="btn-edit-totp-reset" class="btn btn-secondary btn-sm" style="display:none;">Reset 2FA</button>
-              <button type="button" id="btn-edit-totp-disable" class="btn btn-error btn-sm" style="display:none;">Disable 2FA</button>
+              <button type="button" id="btn-edit-totp-setup" class="btn btn-secondary btn-sm" style="display:none;" data-i18n="setup_2fa">Setup 2FA</button>
+              <button type="button" id="btn-edit-totp-reset" class="btn btn-secondary btn-sm" style="display:none;" data-i18n="reset_2fa">Reset 2FA</button>
+              <button type="button" id="btn-edit-totp-disable" class="btn btn-error btn-sm" style="display:none;" data-i18n="disable_2fa">Disable 2FA</button>
             </div>
           </div>
         </form>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-ghost" id="edit-user-cancel">Cancel</button>
-        <button class="btn btn-primary" id="edit-user-save">Save Changes</button>
+        <button class="btn btn-ghost" id="edit-user-cancel" data-i18n="cancel">Cancel</button>
+        <button class="btn btn-primary" id="edit-user-save" data-i18n="save_changes">Save Changes</button>
       </div>
     </div>
   </div>

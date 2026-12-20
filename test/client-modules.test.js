@@ -61,7 +61,7 @@ test('every client module imports what it uses from other modules', () => {
             ...[...src.matchAll(/^import ([\w$]+) from/gm)].map(m => m[1])
         ]);
         const code = codeOf(src);
-        const uses = (name) => new RegExp(`(?<![.\\w$])${name.replace('$', '\\$')}\\b`).test(code);
+        const uses = (name) => new RegExp(`(?<![\\w$])(?<![^.]\\.)${name.replace('$', '\\$')}\\b`).test(code);
         for (const [name, owner] of Object.entries(exportedBy)) {
             if (owner !== f && !imported.has(name) && uses(name)) problems.push(`${path.basename(f)} uses ${name} without importing it`);
         }

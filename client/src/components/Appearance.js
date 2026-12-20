@@ -5,6 +5,8 @@
 
 import { MetadataEnhancer } from './MetadataEnhancer.js';
 import { API } from '../core/api.js';
+import { LANGUAGES, savedLanguageChoice, setLanguageChoice } from '../core/i18n.js';
+import { t } from '../core/i18n.js';
 
 export const Appearance = {
     THEMES: { dark: 'Dark', oled: 'OLED Black', light: 'Light' },
@@ -21,11 +23,18 @@ export const Appearance = {
     async init() {
         try {
             const settings = await API.settings.get();
+            // The account's language wins over this device's last choice (reloads if it differs)
+            if (settings.language && settings.language !== savedLanguageChoice() && setLanguageChoice(settings.language)) return;
             Appearance.applySettings(settings);
             Appearance.renderSettings(settings);
         } catch (err) {
             console.warn('[Appearance] Could not load settings:', err.message);
         }
+    },
+
+    /** Translated option labels: { dark: t('theme_dark'), ... } */
+    labels(map, prefix) {
+        return Object.fromEntries(Object.keys(map).map(value => [value, t(`${prefix}_${value}`)]));
     },
 
     optionsHtml(map, selected) {
@@ -35,20 +44,24 @@ export const Appearance = {
 
     renderSettings(settings) {
         if (document.getElementById('appearance-settings')) return;
-        const anchor = [...document.querySelectorAll('.settings-section h3')].find(h => h.textContent.trim() === 'Playback')?.parentElement;
+        const anchor = document.getElementById('playback-settings');
         if (!anchor) return;
         const section = document.createElement('div');
         section.className = 'settings-section';
         section.id = 'appearance-settings';
         section.innerHTML = `
-            <h3>Appearance &amp; Player</h3>
+            <h3>${t('appearance_and_player')}</h3>
             <div class="setting-item">
-                <div class="setting-info"><span class="setting-label">Theme</span></div>
-                <select class="setting-control" id="setting-theme">${Appearance.optionsHtml(Appearance.THEMES, settings.theme)}</select>
+                <div class="setting-info"><span class="setting-label">${t('language')}</span></div>
+                <select class="setting-control" id="setting-language">${Appearance.optionsHtml({ ...LANGUAGES, auto: t('language_auto') }, settings.language || 'auto')}</select>
             </div>
             <div class="setting-item">
-                <div class="setting-info"><span class="setting-label">Accent colour</span></div>
-                <select class="setting-control" id="setting-accent">${Appearance.optionsHtml(Appearance.ACCENTS, settings.accentColor)}</select>
+                <div class="setting-info"><span class="setting-label">${t('theme')}</span></div>
+                <select class="setting-control" id="setting-theme">${Appearance.optionsHtml(Appearance.labels(Appearance.THEMES, 'theme'), settings.theme)}</select>
+            </div>
+            <div class="setting-item">
+                <div class="setting-info"><span class="setting-label">${t('accent_colour')}</span></div>
+                <select class="setting-control" id="setting-accent">${Appearance.optionsHtml(Appearance.labels(Appearance.ACCENTS, 'accent'), settings.accentColor)}</select>
             </div>
             <div class="setting-item">
                 <label class="setting-toggle">
@@ -56,23 +69,23 @@ export const Appearance = {
                     <span class="toggle-slider"></span>
                 </label>
                 <div class="setting-info">
-                    <span class="setting-label">Show stream stats</span>
-                    <span class="setting-hint">Resolution, bitrate, buffer and dropped frames. Toggle any time with Shift+S</span>
+                    <span class="setting-label">${t('show_stream_stats')}</span>
+                    <span class="setting-hint">${t('resolution_bitrate_buffer_and_dropped_frames')}</span>
                 </div>
             </div>
             <div class="setting-item">
                 <div class="setting-info">
-                    <span class="setting-label">Skip Intro length (seconds)</span>
-                    <span class="setting-hint">0 hides the Skip Intro button on episodes</span>
+                    <span class="setting-label">${t('skip_intro_length_seconds')}</span>
+                    <span class="setting-hint">${t('0_hides_the_skip_intro_button_on_episodes')}</span>
                 </div>
                 <input class="setting-control" type="number" id="setting-skip-intro" min="0" max="600" step="5" value="${Number(settings.skipIntroSeconds) || 0}">
             </div>${'tmdbApiKey' in settings ? `
             <div class="setting-item">
                 <div class="setting-info">
-                    <span class="setting-label">TMDB API key (admin)</span>
-                    <span class="setting-hint">Adds backdrops, plots, cast and trailers. Free key at themoviedb.org → Settings → API</span>
+                    <span class="setting-label">${t('tmdb_api_key_admin')}</span>
+                    <span class="setting-hint">${t('adds_backdrops_plots_cast_and_trailers_free_key')}</span>
                 </div>
-                <input class="setting-control" type="password" id="setting-tmdb-key" autocomplete="off" placeholder="${settings.tmdbConfigured ? 'Configured' : 'Not set'}">
+                <input class="setting-control" type="password" id="setting-tmdb-key" autocomplete="off" placeholder="${settings.tmdbConfigured ? t('configured') : t('not_set')}">
             </div>` : ''}`;
         anchor.parentElement.insertBefore(section, anchor);
 
@@ -87,12 +100,16 @@ export const Appearance = {
             try {
                 await API.request('PUT', '/settings', { tmdbApiKey: e.target.value.trim() });
                 e.target.value = '';
-                e.target.placeholder = 'Saved';
+                e.target.placeholder = t('saved');
                 MetadataEnhancer.enabled = null;
                 MetadataEnhancer.cache.clear();
             } catch (err) {
-                e.target.placeholder = 'Save failed';
+                e.target.placeholder = t('save_failed');
             }
+        });
+        section.querySelector('#setting-language').addEventListener('change', async e => {
+            await save({ language: e.target.value });
+            setLanguageChoice(e.target.value);
         });
         section.querySelector('#setting-theme').addEventListener('change', e => save({ theme: e.target.value }));
         section.querySelector('#setting-accent').addEventListener('change', e => save({ accentColor: e.target.value }));

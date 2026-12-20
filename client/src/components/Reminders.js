@@ -3,6 +3,8 @@
  * Kept in localStorage; a minute before start a toast (and a system
  * notification, if allowed) offers to switch to the channel.
  */
+
+import { t } from '../core/i18n.js';
 export const Reminders = {
     STORAGE_KEY: 'nodecast_reminders',
     LEAD_MS: 60 * 1000,
@@ -67,7 +69,8 @@ export const Reminders = {
     },
 
     notifyReminder(r) {
-        const text = `${r.title || 'Your programme'} on ${r.channelName || 'TV'} ${r.start > Date.now() ? 'starts soon' : 'has started'}`;
+        const vars = { title: r.title || t('your_programme'), channel: r.channelName || t('tv') };
+        const text = r.start > Date.now() ? t('reminder_starts_soon', vars) : t('reminder_has_started', vars);
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
             try {
                 const n = new Notification('nodecast-tv', { body: text, icon: '/favicon.svg' });
@@ -76,7 +79,7 @@ export const Reminders = {
         }
         const toast = document.createElement('div');
         toast.className = 'reminder-toast';
-        toast.innerHTML = '<span class="reminder-text"></span><button class="btn btn-primary btn-sm">Watch</button><button class="btn btn-ghost btn-sm">Dismiss</button>';
+        toast.innerHTML = '<span class="reminder-text"></span><button class="btn btn-primary btn-sm">' + t('watch') + '</button><button class="btn btn-ghost btn-sm">' + t('dismiss') + '</button>';
         toast.querySelector('.reminder-text').textContent = text;
         const [watchBtn, dismissBtn] = toast.querySelectorAll('button');
         watchBtn.onclick = () => { toast.remove(); Reminders.watchReminder(r); };

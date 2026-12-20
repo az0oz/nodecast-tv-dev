@@ -11,6 +11,7 @@ import { PlaybackProbe } from './PlaybackProbe.js';
 import { PlaybackSessions } from './PlaybackSessions.js';
 import { PlayerCore } from './PlayerCore.js';
 import { PlayerFullscreen } from './PlayerFullscreen.js';
+import { dateLocale, t } from '../core/i18n.js';
 
 // Check if device is mobile
 function isMobile() {
@@ -423,7 +424,7 @@ export class LivePlayer {
         // Update Title when channel changes
         window.addEventListener('channelChanged', (e) => {
             if (channelNameEl && e.detail) {
-                channelNameEl.textContent = e.detail.name || e.detail.tvgName || 'Live TV';
+                channelNameEl.textContent = e.detail.name || e.detail.tvgName || t('live_tv');
             }
             showOverlay();
         });
@@ -464,7 +465,7 @@ export class LivePlayer {
         }
 
         const showPromptFallback = () => {
-            prompt('Copy this URL:', streamUrl);
+            prompt(t('copy_this_url'), streamUrl);
         };
 
         // navigator.clipboard is only available in secure contexts (HTTPS/localhost)
@@ -474,7 +475,7 @@ export class LivePlayer {
                 const btn = document.getElementById('btn-copy-url');
                 if (btn) {
                     const originalText = btn.textContent;
-                    btn.textContent = '✓ Copied!';
+                    btn.textContent = t('copied');
                     setTimeout(() => {
                         btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> Copy Stream URL`;
                     }, 1500);
@@ -611,7 +612,7 @@ export class LivePlayer {
             if (error.name !== 'AbortError' && generation === this.playbackGeneration) {
                 this.stopTranscodeSession();
                 console.error('Unable to start playback:', error.message);
-                this.showError('Unable to start transcoding. Please try again.');
+                this.showError(t('unable_to_start_transcoding_please_try_again'));
             }
             return null;
         }
@@ -675,12 +676,12 @@ export class LivePlayer {
 
                     if (info.needsTranscode || this.settings.upscaleEnabled) {
                         // Incompatible audio (AC3/EAC3/DTS) or Upscaling enabled - use transcode session
-                        console.log(`[Player] Auto: Using HLS transcode session (${this.settings.upscaleEnabled ? 'Upscaling' : 'Incompatible audio/video'})`);
+                        console.log(`[Player] Auto: Using HLS transcode session (${this.settings.upscaleEnabled ? t('upscaling') : 'Incompatible audio/video'})`);
 
                         // Heuristic: If video is h264, it's likely compatible, so only copy video (audio transcode only)
                         // BUT: If upscaling is enabled, we MUST encode.
                         const videoMode = (info.video && info.video.includes('h264') && !this.settings.upscaleEnabled) ? 'copy' : 'encode';
-                        const statusText = videoMode === 'copy' ? 'Transcoding (Audio)' : (this.settings.upscaleEnabled ? 'Upscaling' : 'Transcoding (Video)');
+                        const statusText = videoMode === 'copy' ? t('status_transcoding_audio') : (this.settings.upscaleEnabled ? t('upscaling') : t('status_transcoding_video'));
                         const statusMode = this.settings.upscaleEnabled ? 'upscaling' : 'transcoding';
 
                         this.updateTranscodeStatus(statusMode, statusText);
@@ -706,7 +707,7 @@ export class LivePlayer {
                     } else if (info.needsRemux) {
                         // Raw .ts container - use remux
                         console.log('[Player] Auto: Using remux (.ts container)');
-                        this.updateTranscodeStatus('remuxing', 'Remux (Auto)');
+                        this.updateTranscodeStatus('remuxing', t('status_remux_auto'));
                         if (!await this.playRemux(streamUrl, info, channel, playbackGeneration)) return;
                         this.updateNowPlaying(channel);
                         this.showNowPlayingOverlay();
@@ -726,7 +727,7 @@ export class LivePlayer {
             if (this.playbackGeneration !== playbackGeneration) return;
             // CHECK: Force Video Transcode (Full) or Upscaling
             if (this.settings.forceVideoTranscode || this.settings.upscaleEnabled) {
-                const statusText = this.settings.upscaleEnabled ? 'Upscaling' : 'Transcoding (Video)';
+                const statusText = this.settings.upscaleEnabled ? t('upscaling') : t('status_transcoding_video');
                 const statusMode = this.settings.upscaleEnabled ? 'upscaling' : 'transcoding';
                 console.log(`[Player] ${statusText} enabled. Starting session (encode)...`);
                 this.updateTranscodeStatus(statusMode, statusText);
@@ -742,7 +743,7 @@ export class LivePlayer {
             // CHECK: Force Audio Transcode (Copy Video) - legacy forceTranscode setting
             if (this.settings.forceTranscode) {
                 console.log('[Player] Force Audio Transcode enabled. Starting session (copy)...');
-                this.updateTranscodeStatus('transcoding', 'Transcoding (Audio)');
+                this.updateTranscodeStatus('transcoding', t('status_transcoding_audio'));
 
                 // Probe to get video codec for HEVC tag handling
                 let videoCodec = 'unknown';
@@ -795,7 +796,7 @@ export class LivePlayer {
             if ((this.settings.forceRemux || channel?.program != null) && (isRawTs || isExtensionless)) {
                 console.log('[Player] Force Remux enabled. Routing through FFmpeg remux...');
                 console.log('[Player] Stream type:', isRawTs ? 'Raw TS' : 'Extension-less (assumed TS)');
-                this.updateTranscodeStatus('remuxing', this.settings.forceRemux ? 'Remux (Force)' : 'Remux (Program)');
+                this.updateTranscodeStatus('remuxing', this.settings.forceRemux ? t('status_remux_force') : t('status_remux_program'));
                 if (!probeInfo) {
                     try {
                         probeInfo = await (this.playbackProbe ||= new PlaybackProbe(fetch)).read(streamUrl, { program: channel?.program });
@@ -820,8 +821,8 @@ export class LivePlayer {
                 console.warn('[Player] Raw MPEG-TS stream detected. Browsers cannot play .ts files directly.');
                 this.showError(
                     'This stream uses raw MPEG-TS format (.ts) which browsers cannot play directly.<br><br>' +
-                    '<strong>To fix this:</strong><br>' +
-                    '1. Enable <strong>"Force Remux"</strong> in Settings → Streaming<br>' +
+                    '<strong>' + t('to_fix_this') + '</strong><br>' +
+                    '1. Enable <strong>' + t('force_remux_2') + '</strong> ' + t('in_settings_streaming') + '<br>' +
                     '2. Or configure your source to output HLS (.m3u8) format'
                 );
                 return;
@@ -829,13 +830,13 @@ export class LivePlayer {
 
             // Priority 1: Use HLS.js for HLS streams on browsers that support it
             if (looksLikeHls && Hls.isSupported()) {
-                this.updateTranscodeStatus('direct', 'Direct HLS');
+                this.updateTranscodeStatus('direct', t('status_direct_hls'));
 
                 this.playHls(finalUrl);
             } else if (this.video.canPlayType('application/vnd.apple.mpegurl') === 'probably' ||
                 this.video.canPlayType('application/vnd.apple.mpegurl') === 'maybe') {
                 // Priority 2: Native HLS support (Safari on iOS/macOS where HLS.js may not work)
-                this.updateTranscodeStatus('direct', 'Direct Native');
+                this.updateTranscodeStatus('direct', t('status_direct_native'));
                 this.getCaptionTracks().useNative({ allowProbe: !looksLikeHls });
                 this.video.src = finalUrl;
                 this.video.play().catch(e => {
@@ -851,7 +852,7 @@ export class LivePlayer {
                 });
             } else {
                 // Priority 3: Try direct playback for non-HLS streams
-                this.updateTranscodeStatus('direct', 'Direct Play');
+                this.updateTranscodeStatus('direct', t('status_direct_play'));
                 this.getCaptionTracks().useNative();
                 this.video.src = finalUrl;
                 this.video.play().catch(e => {
@@ -874,7 +875,7 @@ export class LivePlayer {
         } catch (err) {
             if (err.name === 'AbortError') return;
             console.error('Error playing channel:', err);
-            this.showError('Failed to play channel');
+            this.showError(t('failed_to_play_channel'));
         }
     }
 
@@ -934,7 +935,7 @@ export class LivePlayer {
             hls.destroy();
             this.hls = null;
             this.stopTranscodeSession();
-            this.showError('Playback failed. Try selecting the channel again.');
+            this.showError(t('playback_failed_try_selecting_the_channel_again'));
         });
     }
 
@@ -1178,12 +1179,12 @@ export class LivePlayer {
         const programTime = this.nowPlaying.querySelector('.program-time');
         const upNextList = document.getElementById('up-next-list');
 
-        channelName.textContent = channel.name || channel.tvgName || 'Unknown Channel';
+        channelName.textContent = channel.name || channel.tvgName || t('unknown_channel');
 
         if (epgData && epgData.current) {
             programTitle.textContent = epgData.current.title;
-            const start = new Date(epgData.current.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const end = new Date(epgData.current.stop).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const start = new Date(epgData.current.start).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+            const end = new Date(epgData.current.stop).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
             programTime.textContent = `${start} - ${end}`;
         } else {
             programTitle.textContent = '';
@@ -1195,7 +1196,7 @@ export class LivePlayer {
         if (epgData && epgData.upcoming) {
             epgData.upcoming.slice(0, 3).forEach(prog => {
                 const li = document.createElement('li');
-                const time = new Date(prog.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const time = new Date(prog.start).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
                 li.textContent = `${time} - ${prog.title}`;
                 upNextList.appendChild(li);
             });
