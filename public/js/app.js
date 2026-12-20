@@ -24,6 +24,7 @@ class App {
         this.pages.watch = new WatchPage(this);
         this.globalSearch = new GlobalSearch(this);
         this.attachPlayerCore();
+        if (typeof MetadataEnhancer !== 'undefined') MetadataEnhancer.install(this);
 
         this.init();
     }

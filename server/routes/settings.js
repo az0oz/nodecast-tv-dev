@@ -7,9 +7,12 @@ const { USER_SETTING_KEYS, getUserDefaults, validateUserSettings } = require('..
 
 // Global settings, then the user's own preferences on top.
 // Older installs kept playback prefs globally; those act as the user's defaults.
-async function getMergedSettings(userId) {
-    const global = await settings.get();
-    return { ...getUserDefaults(), ...global, ...userSettings.get(userId) };
+async function getMergedSettings(userId, role) {
+    const { tmdbApiKey, ...global } = await settings.get();
+    const merged = { ...getUserDefaults(), ...global, ...userSettings.get(userId) };
+    merged.tmdbConfigured = !!(process.env.TMDB_API_KEY || tmdbApiKey);
+    if (role === 'admin') merged.tmdbApiKey = tmdbApiKey || ''; // secret: admins only
+    return merged;
 }
 
 function splitUpdates(updates) {
@@ -30,7 +33,7 @@ router.put('/user', (req, res) => {
     if (errors.length) return res.status(400).json({ error: errors.join('; ') });
     try {
         userSettings.update(req.user.id, values);
-        getMergedSettings(req.user.id).then(merged => res.json(merged));
+        getMergedSettings(req.user.id, req.user.role).then(merged => res.json(merged));
     } catch (err) {
         console.error('Error updating user settings:', err);
         res.status(500).json({ error: 'Failed to save settings' });
@@ -43,7 +46,7 @@ router.put('/user', (req, res) => {
  */
 router.delete('/user', async (req, res) => {
     userSettings.reset(req.user.id);
-    res.json(await getMergedSettings(req.user.id));
+    res.json(await getMergedSettings(req.user.id, req.user.role));
 });
 
 /**
@@ -52,7 +55,7 @@ router.delete('/user', async (req, res) => {
  */
 router.get('/', async (req, res) => {
     try {
-        res.json(await getMergedSettings(req.user.id));
+        res.json(await getMergedSettings(req.user.id, req.user.role));
     } catch (err) {
         console.error('Error getting settings:', err);
         res.status(500).json({ error: err.message });
@@ -65,13 +68,13 @@ router.get('/', async (req, res) => {
  */
 router.put('/', async (req, res) => {
     try {
-        const updates = req.body;
+        const { tmdbConfigured, ...updates } = req.body || {}; // derived flag, never stored
         const split = splitUpdates(updates);
         const { values, errors } = validateUserSettings(split.user);
         if (errors.length) return res.status(400).json({ error: errors.join('; ') });
         if (Object.keys(split.global).length) await settings.update(split.global);
         if (Object.keys(values).length) userSettings.update(req.user.id, values);
-        const updatedSettings = await getMergedSettings(req.user.id);
+        const updatedSettings = await getMergedSettings(req.user.id, req.user.role);
 
         // If sync interval changed, restart the server-side sync timer
         if (updates.epgRefreshInterval !== undefined) {

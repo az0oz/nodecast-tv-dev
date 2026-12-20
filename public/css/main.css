@@ -5056,3 +5056,44 @@ body.mini-live #video-container:focus-within .mini-player-bar { opacity: 1; }
   cursor: pointer;
 }
 .mini-player-btn:hover { background: var(--color-accent); }
+
+/* =====================================================
+   TMDB metadata (backdrop, genres, cast, trailer)
+   ===================================================== */
+#watch-details.has-backdrop,
+#series-details.has-backdrop {
+  position: relative;
+  isolation: isolate;
+}
+#watch-details.has-backdrop::before,
+#series-details.has-backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 420px;
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent 0%, var(--color-bg-primary) 95%), var(--meta-backdrop) center top / cover no-repeat;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.meta-extras { display: flex; flex-direction: column; gap: var(--space-md); margin-top: var(--space-md); }
+.meta-genres { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.meta-genres span {
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-full);
+}
+.meta-trailer { align-self: flex-start; text-decoration: none; }
+.meta-cast { display: flex; gap: var(--space-md); overflow-x: auto; padding-bottom: var(--space-sm); }
+.meta-cast-item { flex: 0 0 84px; text-align: center; }
+.meta-cast-item img {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--color-bg-tertiary);
+}
+.meta-cast-name { margin-top: var(--space-xs); font-size: 0.75rem; color: var(--color-text-primary); }
+.meta-cast-role { font-size: 0.7rem; color: var(--color-text-muted); }

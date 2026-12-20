@@ -62,7 +62,14 @@ const Appearance = {
                     <span class="setting-hint">0 hides the Skip Intro button on episodes</span>
                 </div>
                 <input class="input" type="number" id="setting-skip-intro" min="0" max="600" step="5" value="${Number(settings.skipIntroSeconds) || 0}" style="width:90px">
-            </div>`;
+            </div>${'tmdbApiKey' in settings ? `
+            <div class="setting-item">
+                <div class="setting-info">
+                    <span class="setting-label">TMDB API key (admin)</span>
+                    <span class="setting-hint">Adds backdrops, plots, cast and trailers. Free key at themoviedb.org → Settings → API</span>
+                </div>
+                <input class="input" type="password" id="setting-tmdb-key" autocomplete="off" placeholder="${settings.tmdbConfigured ? 'Configured' : 'Not set'}" style="width:220px">
+            </div>` : ''}`;
         anchor.parentElement.insertBefore(section, anchor);
 
         const save = async (patch) => {
@@ -72,6 +79,16 @@ const Appearance = {
                 console.error('[Appearance] Save failed:', err);
             }
         };
+        section.querySelector('#setting-tmdb-key')?.addEventListener('change', async e => {
+            try {
+                await API.request('PUT', '/settings', { tmdbApiKey: e.target.value.trim() });
+                e.target.value = '';
+                e.target.placeholder = 'Saved';
+                if (typeof MetadataEnhancer !== 'undefined') { MetadataEnhancer.enabled = null; MetadataEnhancer.cache.clear(); }
+            } catch (err) {
+                e.target.placeholder = 'Save failed';
+            }
+        });
         section.querySelector('#setting-theme').addEventListener('change', e => save({ theme: e.target.value }));
         section.querySelector('#setting-accent').addEventListener('change', e => save({ accentColor: e.target.value }));
         section.querySelector('#setting-stream-stats').addEventListener('change', e => {

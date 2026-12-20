@@ -292,6 +292,8 @@ router.post('/hide/all', async (req, res) => {
 router.get('/recent', async (req, res) => {
     try {
         const { type, limit = 12 } = req.query;
+        // Optional quality filter for "Top rated" lanes; ratings of 10 are usually placeholder data
+        const minRating = Math.min(Math.max(parseFloat(req.query.minRating) || 0, 0), 9.5);
         if (!type || (type !== 'movie' && type !== 'series')) {
             return res.status(400).json({ error: 'Valid type (movie or series) is required' });
         }
@@ -301,6 +303,7 @@ router.get('/recent', async (req, res) => {
             SELECT * FROM playlist_items p
             WHERE p.type = ? 
               AND p.is_hidden = 0
+              AND (? = 0 OR (p.rating >= ? AND p.rating < 10))
               AND NOT EXISTS (
                   SELECT 1 FROM categories c 
                   WHERE c.source_id = p.source_id 
@@ -310,7 +313,7 @@ router.get('/recent', async (req, res) => {
               )
             ORDER BY p.added_at DESC
             LIMIT ?
-        `).all(type, parseInt(limit));
+        `).all(type, minRating, minRating, Math.min(parseInt(limit) || 12, 50));
 
         // Parse JSON data for each item
         const formatted = recentItems.map(item => ({

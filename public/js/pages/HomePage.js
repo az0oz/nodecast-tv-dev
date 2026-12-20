@@ -93,6 +93,26 @@ class HomePage {
 
                 <section class="dashboard-section">
                     <div class="section-header">
+                        <h2>Top Rated Movies</h2>
+                    </div>
+                    <div class="scroll-wrapper">
+                        <button class="scroll-arrow scroll-left" aria-label="Scroll left">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+                        </button>
+                        <div class="horizontal-scroll" id="top-movies-list">
+                            <div class="loading-state">
+                                <div class="loading"></div>
+                                <span>Loading...</span>
+                            </div>
+                        </div>
+                        <button class="scroll-arrow scroll-right" aria-label="Scroll right">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+                        </button>
+                    </div>
+                </section>
+
+                <section class="dashboard-section">
+                    <div class="section-header">
                         <h2>Recently Added Series</h2>
                     </div>
                     <div class="scroll-wrapper">
@@ -181,6 +201,7 @@ class HomePage {
 
             // 2. Load Recent Items
             this.renderRecentMovies();
+            this.renderRecentMovies('top-movies-list', '&minRating=7&limit=20');
             this.renderRecentSeries();
 
         } catch (err) {
@@ -347,12 +368,12 @@ class HomePage {
         }, 100);
     }
 
-    async renderRecentMovies() {
-        const list = document.getElementById('recent-movies-list');
+    async renderRecentMovies(listId = 'recent-movies-list', extraQuery = '') {
+        const list = document.getElementById(listId);
         if (!list) return;
 
         try {
-            const movies = await window.API.request('GET', '/channels/recent?type=movie&limit=12');
+            const movies = await window.API.request('GET', `/channels/recent?type=movie&limit=12${extraQuery}`);
             if (!movies || movies.length === 0) {
                 list.innerHTML = '<div class="empty-state hint">No recently added movies found</div>';
                 return;
