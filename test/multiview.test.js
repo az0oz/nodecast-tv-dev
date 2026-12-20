@@ -7,19 +7,44 @@ const MultiviewPage = clientModule('pages/MultiviewPage.js').MultiviewPage;
 const TilePlayer = clientModule('player/TilePlayer.js').TilePlayer;
 
 test('saved multiview state is validated and trimmed to the layout', () => {
-    assert.deepEqual(MultiviewPage.parseSaved(null), { layout: 4, channels: [], audioMode: 'focus' });
-    assert.deepEqual(MultiviewPage.parseSaved('not json'), { layout: 4, channels: [], audioMode: 'focus' });
+    assert.deepEqual(MultiviewPage.parseSaved(null), { layout: 4, channels: [], audioMode: 'focus', orientation: 'side' });
+    assert.deepEqual(MultiviewPage.parseSaved('not json'), { layout: 4, channels: [], audioMode: 'focus', orientation: 'side' });
     const saved = MultiviewPage.parseSaved(JSON.stringify({
         layout: 2,
         audioMode: 'all',
+        orientation: 'stacked',
         channels: [{ sourceId: 2, streamId: 5, name: 'A' }, null, { sourceId: 3, streamId: 6, name: 'C' }]
     }));
     assert.equal(saved.layout, 2);
     assert.equal(saved.audioMode, 'all');
+    assert.equal(saved.orientation, 'stacked');
+    assert.equal(MultiviewPage.parseSaved(JSON.stringify({ orientation: 'diagonal' })).orientation, 'side');
     assert.deepEqual(saved.channels, [{ sourceId: 2, streamId: '5', name: 'A', icon: null }, null]);
     assert.equal(MultiviewPage.parseSaved(JSON.stringify({ layout: 9, audioMode: 'loud' })).layout, 4);
     assert.equal(MultiviewPage.parseSaved(JSON.stringify({ audioMode: 'loud' })).audioMode, 'focus');
     assert.deepEqual(MultiviewPage.parseSaved(JSON.stringify({ layout: 4, channels: [{ name: 'no ids' }] })).channels, [null]);
+});
+
+test('moving a tile swaps places without restarting any stream, and focus follows the tile', () => {
+    const page = new MultiviewPage({});
+    const tile = (name) => ({ name, player: { stop: () => { throw new Error(name + ' restarted'); }, play: () => { throw new Error(name + ' restarted'); } } });
+    const [a, b, c] = [tile('A'), tile('B'), tile('C')];
+    page.tiles = [a, b, c];
+    page.focused = 0;
+    let saves = 0;
+    page.applyArrangement = () => {};
+    page.applyAudio = () => {};
+    page.saveLayout = () => { saves++; };
+
+    page.moveTile(0, 1);
+    assert.deepEqual(page.tiles.map(t => t.name), ['B', 'A', 'C']);
+    assert.equal(page.focused, 1, 'focus stays on tile A');
+    page.moveTile(1, 2);
+    assert.deepEqual(page.tiles.map(t => t.name), ['B', 'C', 'A']);
+    page.moveTile(2, 3); // past the end: nothing happens
+    page.moveTile(0, -1);
+    assert.deepEqual(page.tiles.map(t => t.name), ['B', 'C', 'A']);
+    assert.equal(saves, 2);
 });
 
 test('audio: focused tile only, or every unmuted tile together', () => {

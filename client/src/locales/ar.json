@@ -545,7 +545,14 @@
   "stream_interrupted_retry": "انقطع البث - اضغط تشغيل لإعادة المحاولة",
   "provider_refused": "رفض المزوّد ({{code}}) - هل بلغت حد الاتصالات؟",
   "checking_stream": "جارٍ فحص البث…",
-  "cinema_mode": "وضع السينما",
-  "exit_cinema_mode": "إنهاء وضع السينما",
-  "cinema_mode_hint": "ملء الشاشة لكل الشاشات (C). اضغط Esc للخروج."
+  "fullscreen_mode": "وضع ملء الشاشة",
+  "exit_fullscreen_mode": "الخروج من ملء الشاشة",
+  "fullscreen_mode_hint": "كل الشاشات بملء الشاشة (F). اضغط Esc للخروج.",
+  "two_screen_arrangement": "ترتيب الشاشتين",
+  "orientation_side": "جنبًا إلى جنب",
+  "orientation_stacked": "فوق بعضهما",
+  "move_left": "نقل لليسار",
+  "move_right": "نقل لليمين",
+  "move_up": "نقل للأعلى",
+  "move_down": "نقل للأسفل"
 }

@@ -3,8 +3,8 @@
  * Each tile plays through TilePlayer (same probe/transcode/remux pipeline as the
  * main player) and carries the main player's control bar.
  * Audio: "Focused tile" plays one tile's sound; "All tiles" mixes every unmuted tile.
- * Cinema mode: the whole grid goes full screen, edge to edge; the toolbar floats and
- * shows only while the mouse moves. C toggles it, Esc leaves it.
+ * Full screen mode: the whole grid goes full screen, edge to edge; the toolbar floats and
+ * shows only while the mouse moves. F toggles it, Esc leaves it.
  * Note: every tile is a separate provider connection (many plans allow only 1-2).
  */
 
@@ -12,10 +12,12 @@ import { API } from '../core/api.js';
 import { PlayerCore } from '../player/PlayerCore.js';
 import { TilePlayer } from '../player/TilePlayer.js';
 import { escapeHtml } from '../utils/html.js';
-import { t } from '../core/i18n.js';
+import { t, isRtl } from '../core/i18n.js';
 
 export class MultiviewPage {
     static LAYOUTS = [2, 4];
+    /** How two tiles sit: next to each other, or one above the other. */
+    static ORIENTATIONS = ['side', 'stacked'];
     static AUDIO_MODES = { focus: 'Focused tile', all: 'All tiles' };
     static STORAGE_KEY = 'nodecast_multiview';
 
@@ -28,7 +30,10 @@ export class MultiviewPage {
         pip: '<path d="M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z"/>',
         fullscreen: '<path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>',
         swap: '<path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/>',
-        cinema: '<path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/>',
+        expand: '<path d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/>',
+        sideBySide: '<path d="M3 5h8v14H3zM13 5h8v14h-8z"/>',
+        stacked: '<path d="M3 4h18v7H3zM3 13h18v7H3z"/>',
+        chevron: '<path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/>',
         close: '<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>'
     };
 
@@ -36,6 +41,7 @@ export class MultiviewPage {
         this.app = app;
         this.layout = 4;
         this.audioMode = 'focus';
+        this.orientation = 'side';
         this.tiles = []; // { el, video, player, channel, volume, muted }
         this.focused = 0;
         this.root = null;
@@ -51,11 +57,12 @@ export class MultiviewPage {
             const data = JSON.parse(raw || '{}');
             const layout = MultiviewPage.LAYOUTS.includes(data.layout) ? data.layout : 4;
             const audioMode = data.audioMode in MultiviewPage.AUDIO_MODES ? data.audioMode : 'focus';
+            const orientation = MultiviewPage.ORIENTATIONS.includes(data.orientation) ? data.orientation : 'side';
             const channels = Array.isArray(data.channels) ? data.channels.slice(0, layout).map(c =>
                 c && c.sourceId && c.streamId ? { sourceId: c.sourceId, streamId: String(c.streamId), name: String(c.name || ''), icon: c.icon || null } : null) : [];
-            return { layout, channels, audioMode };
+            return { layout, channels, audioMode, orientation };
         } catch {
-            return { layout: 4, channels: [], audioMode: 'focus' };
+            return { layout: 4, channels: [], audioMode: 'focus', orientation: 'side' };
         }
     }
 
@@ -93,15 +100,18 @@ export class MultiviewPage {
                 <div class="mv-segment" role="group" aria-label="${t('layout')}">
                     ${MultiviewPage.LAYOUTS.map(n => `<button class="btn btn-ghost" data-layout="${n}">${t('n_screens', { count: n })}</button>`).join('')}
                 </div>
+                <div class="mv-segment mv-orientation" role="group" aria-label="${t('two_screen_arrangement')}">
+                    ${MultiviewPage.ORIENTATIONS.map(o => `<button class="btn btn-ghost" data-orientation="${o}" title="${t(`orientation_${o}`)}" aria-label="${t(`orientation_${o}`)}">${MultiviewPage.icon(o === 'side' ? 'sideBySide' : 'stacked')}</button>`).join('')}
+                </div>
                 <div class="mv-segment" role="group" aria-label="${t('audio')}">
                     <span class="mv-segment-label">${t('audio')}</span>
                     ${Object.entries(MultiviewPage.AUDIO_MODES).map(([k, v]) => `<button class="btn btn-ghost" data-audio="${k}">${t(`audio_mode_${k}`)}</button>`).join('')}
                 </div>
                 <span class="hint mv-hint">${t('each_tile_uses_one_provider_connection')}</span>
-                <button class="btn btn-primary mv-cinema-btn" title="${t('cinema_mode_hint')}">
-                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">${MultiviewPage.ICONS.cinema}</svg>
-                    <span class="mv-cinema-enter">${t('cinema_mode')}</span>
-                    <span class="mv-cinema-exit">${t('exit_cinema_mode')}</span>
+                <button class="btn btn-primary mv-screen-mode-btn" title="${t('fullscreen_mode_hint')}">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">${MultiviewPage.ICONS.expand}</svg>
+                    <span class="mv-screen-mode-enter">${t('fullscreen_mode')}</span>
+                    <span class="mv-screen-mode-exit">${t('exit_fullscreen_mode')}</span>
                 </button>
             </div>
             <div class="mv-grid" id="mv-grid"></div>`;
@@ -109,37 +119,38 @@ export class MultiviewPage {
         this.root = page;
         page.querySelectorAll('[data-layout]').forEach(b => b.addEventListener('click', () => this.setLayout(Number(b.dataset.layout))));
         page.querySelectorAll('[data-audio]').forEach(b => b.addEventListener('click', () => this.setAudioMode(b.dataset.audio)));
-        page.querySelector('.mv-cinema-btn').addEventListener('click', () => this.toggleCinema());
-        this.bindCinema();
+        page.querySelectorAll('[data-orientation]').forEach(b => b.addEventListener('click', () => this.setOrientation(b.dataset.orientation)));
+        page.querySelector('.mv-screen-mode-btn').addEventListener('click', () => this.toggleScreenMode());
+        this.bindScreenMode();
     }
 
-    // ---- Cinema mode -----------------------------------------------------------------
+    // ---- Full screen mode -----------------------------------------------------------------
 
-    get inCinema() {
-        return this.root?.classList.contains('mv-cinema') ?? false;
+    get inScreenMode() {
+        return this.root?.classList.contains('mv-screen-mode') ?? false;
     }
 
-    toggleCinema() {
-        if (this.inCinema) this.exitCinema();
-        else this.enterCinema();
+    toggleScreenMode() {
+        if (this.inScreenMode) this.exitScreenMode();
+        else this.enterScreenMode();
     }
 
-    enterCinema() {
-        this.root.classList.add('mv-cinema');
+    enterScreenMode() {
+        this.root.classList.add('mv-screen-mode');
         // Only the full-screen element is visible: bring the shared dialog (Add channel, PIN) inside it
         const modal = document.getElementById('modal');
         if (modal && modal.parentElement !== this.root) {
             this.modalHome = { parent: modal.parentElement, next: modal.nextSibling };
             this.root.appendChild(modal);
         }
-        this.revealCinemaUi();
+        this.revealScreenModeUi();
         this.root.requestFullscreen?.().catch(() => { /* still edge to edge inside the window */ });
     }
 
-    exitCinema() {
-        if (!this.inCinema) return;
-        this.root.classList.remove('mv-cinema', 'mv-ui-visible');
-        clearTimeout(this.cinemaUiTimer);
+    exitScreenMode() {
+        if (!this.inScreenMode) return;
+        this.root.classList.remove('mv-screen-mode', 'mv-ui-visible');
+        clearTimeout(this.screenModeUiTimer);
         if (this.modalHome) {
             this.modalHome.parent.insertBefore(document.getElementById('modal'), this.modalHome.next);
             this.modalHome = null;
@@ -148,27 +159,27 @@ export class MultiviewPage {
     }
 
     /** Shows the floating toolbar and cursor, then hides them after 3s without movement. */
-    revealCinemaUi() {
-        if (!this.inCinema) return;
+    revealScreenModeUi() {
+        if (!this.inScreenMode) return;
         this.root.classList.add('mv-ui-visible');
-        clearTimeout(this.cinemaUiTimer);
-        this.cinemaUiTimer = setTimeout(() => {
+        clearTimeout(this.screenModeUiTimer);
+        this.screenModeUiTimer = setTimeout(() => {
             // keep it while the pointer is on the toolbar
             if (!this.root.querySelector('.mv-toolbar:hover')) this.root.classList.remove('mv-ui-visible');
         }, 3000);
     }
 
-    bindCinema() {
-        this.root.addEventListener('mousemove', () => this.revealCinemaUi());
+    bindScreenMode() {
+        this.root.addEventListener('mousemove', () => this.revealScreenModeUi());
         document.addEventListener('fullscreenchange', () => {
-            // Esc (or the browser) left full screen: leave cinema too, unless a single
-            // tile went full screen on top of the cinema view and just came back.
-            if (!document.fullscreenElement && this.inCinema) this.exitCinema();
+            // Esc (or the browser) left full screen: leave full screen mode too, unless a single
+            // tile went full screen on top of the grid and just came back.
+            if (!document.fullscreenElement && this.inScreenMode) this.exitScreenMode();
         });
         document.addEventListener('keydown', (e) => {
             if (!this.root.classList.contains('active') || e.ctrlKey || e.altKey || e.metaKey) return;
             if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
-            if (e.key === 'c' || e.key === 'C') { e.preventDefault(); this.toggleCinema(); }
+            if (e.key === 'f' || e.key === 'F') { e.preventDefault(); this.toggleScreenMode(); }
         });
     }
 
@@ -179,6 +190,7 @@ export class MultiviewPage {
         const saved = MultiviewPage.parseSaved(localStorage.getItem(MultiviewPage.STORAGE_KEY));
         this.layout = saved.layout;
         this.audioMode = saved.audioMode;
+        this.orientation = saved.orientation;
         this.renderTiles();
         await this.loadLimits();
         saved.channels.forEach((ch, i) => { if (ch) this.playInTile(i, ch); });
@@ -189,7 +201,7 @@ export class MultiviewPage {
     }
 
     hide() {
-        this.exitCinema();
+        this.exitScreenMode();
         this.tiles.forEach((_, i) => this.stopTile(i));
     }
 
@@ -197,6 +209,7 @@ export class MultiviewPage {
         localStorage.setItem(MultiviewPage.STORAGE_KEY, JSON.stringify({
             layout: this.layout,
             audioMode: this.audioMode,
+            orientation: this.orientation,
             channels: this.tiles.map(t => t.channel || null)
         }));
     }
@@ -210,6 +223,48 @@ export class MultiviewPage {
         this.saveLayout();
     }
 
+    /** Side by side or stacked: only the grid changes, streams keep playing. */
+    setOrientation(orientation) {
+        this.orientation = MultiviewPage.ORIENTATIONS.includes(orientation) ? orientation : 'side';
+        this.applyArrangement();
+        this.saveLayout();
+    }
+
+    /**
+     * Swaps a tile with its neighbour. The tiles keep their players and connections;
+     * only their places in the grid change (CSS order), so nothing reconnects.
+     */
+    moveTile(from, to) {
+        if (to < 0 || to >= this.tiles.length || from === to) return;
+        const focusedTile = this.tiles[this.focused];
+        [this.tiles[from], this.tiles[to]] = [this.tiles[to], this.tiles[from]];
+        this.focused = Math.max(0, this.tiles.indexOf(focusedTile));
+        this.applyArrangement();
+        this.applyAudio();
+        this.saveLayout();
+    }
+
+    /** Grid shape, tile order and the move buttons' direction and visibility. */
+    applyArrangement() {
+        const grid = this.root.querySelector('#mv-grid');
+        grid.dataset.layout = this.layout;
+        grid.dataset.orientation = this.orientation;
+        this.root.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('active', Number(b.dataset.layout) === this.layout));
+        this.root.querySelectorAll('[data-orientation]').forEach(b => b.classList.toggle('active', b.dataset.orientation === this.orientation));
+        this.root.querySelector('.mv-orientation').classList.toggle('hidden', this.layout !== 2);
+        const vertical = this.layout === 2 && this.orientation === 'stacked';
+        const [back, forward] = vertical ? ['move_up', 'move_down'] : isRtl() ? ['move_right', 'move_left'] : ['move_left', 'move_right'];
+        this.tiles.forEach((tile, i) => {
+            tile.el.style.order = String(i);
+            const prev = tile.el.querySelector('.mv-move-prev');
+            const next = tile.el.querySelector('.mv-move-next');
+            prev.classList.toggle('hidden', i === 0);
+            next.classList.toggle('hidden', i === this.tiles.length - 1);
+            prev.title = t(back);
+            next.title = t(forward);
+        });
+    }
+
     setAudioMode(mode) {
         this.audioMode = mode in MultiviewPage.AUDIO_MODES ? mode : 'focus';
         this.applyAudio();
@@ -218,8 +273,6 @@ export class MultiviewPage {
 
     renderTiles() {
         const grid = this.root.querySelector('#mv-grid');
-        grid.dataset.layout = this.layout;
-        this.root.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('active', Number(b.dataset.layout) === this.layout));
         grid.innerHTML = '';
         this.tiles = [];
         const defaultVolume = (this.app.player?.settings?.defaultVolume ?? 80) / 100;
@@ -230,15 +283,18 @@ export class MultiviewPage {
             grid.appendChild(el);
             const video = el.querySelector('video');
             const tile = { el, video, channel: null, volume: defaultVolume, muted: false, hideTimer: null };
+            // Tiles can move: callbacks look up the tile's current position
+            const at = () => this.tiles.indexOf(tile);
             tile.player = new TilePlayer(video, {
-                onStatus: (mode, text) => this.setBadge(i, mode, text),
-                onInfo: (info) => this.setQuality(i, info),
-                onError: (msg) => this.setStatus(i, msg)
+                onStatus: (mode, text) => this.setBadge(at(), mode, text),
+                onInfo: (info) => this.setQuality(at(), info),
+                onError: (msg) => this.setStatus(at(), msg)
             });
             this.tiles.push(tile);
-            this.bindTile(i);
+            this.bindTile(tile);
             this.updateTile(i);
         }
+        this.applyArrangement();
         this.focusTile(Math.min(this.focused, this.layout - 1));
     }
 
@@ -253,6 +309,8 @@ export class MultiviewPage {
                     <div class="player-badges">
                         <div class="transcode-status hidden mv-badge"></div>
                         <div class="quality-badge hidden mv-quality"></div>
+                        <button class="watch-btn mv-move mv-move-prev">${I('chevron')}</button>
+                        <button class="watch-btn mv-move mv-move-next">${I('chevron', 'mv-flip')}</button>
                         <button class="watch-btn mv-change" title="${t('change_channel')}">${I('swap')}</button>
                         <button class="watch-btn mv-close" title="${t('remove_from_tile')}">${I('close')}</button>
                     </div>
@@ -272,8 +330,8 @@ export class MultiviewPage {
             <div class="mv-status"></div>`;
     }
 
-    bindTile(i) {
-        const t = this.tiles[i];
+    bindTile(t) {
+        const at = () => this.tiles.indexOf(t); // current position: tiles can be moved
         const $ = (sel) => t.el.querySelector(sel);
         const overlay = $('.mv-overlay');
         const stop = (fn) => (e) => { e.stopPropagation(); fn(e); };
@@ -288,30 +346,32 @@ export class MultiviewPage {
         t.el.addEventListener('touchstart', showOverlay, { passive: true });
         t.el.addEventListener('click', (e) => {
             showOverlay();
-            this.focusTile(i);
-            if (e.target === t.video || e.target === overlay) this.togglePlay(i);
+            this.focusTile(at());
+            if (e.target === t.video || e.target === overlay) this.togglePlay(at());
         });
-        t.el.addEventListener('dblclick', () => this.toggleFullscreen(i));
+        t.el.addEventListener('dblclick', () => this.toggleFullscreen(at()));
 
-        $('.mv-add').addEventListener('click', stop(() => this.pickChannelForTile(i)));
-        $('.mv-change').addEventListener('click', stop(() => this.pickChannelForTile(i)));
-        $('.mv-close').addEventListener('click', stop(() => { this.stopTile(i); t.channel = null; this.updateTile(i); this.saveLayout(); }));
-        $('.mv-play').addEventListener('click', stop(() => this.togglePlay(i)));
-        $('.mv-mute').addEventListener('click', stop(() => this.toggleMute(i)));
+        $('.mv-add').addEventListener('click', stop(() => this.pickChannelForTile(at())));
+        $('.mv-move-prev').addEventListener('click', stop(() => this.moveTile(at(), at() - 1)));
+        $('.mv-move-next').addEventListener('click', stop(() => this.moveTile(at(), at() + 1)));
+        $('.mv-change').addEventListener('click', stop(() => this.pickChannelForTile(at())));
+        $('.mv-close').addEventListener('click', stop(() => { this.stopTile(at()); t.channel = null; this.updateTile(at()); this.saveLayout(); }));
+        $('.mv-play').addEventListener('click', stop(() => this.togglePlay(at())));
+        $('.mv-mute').addEventListener('click', stop(() => this.toggleMute(at())));
         $('.mv-volume').addEventListener('input', (e) => {
             t.volume = Number(e.target.value) / 100;
             t.muted = t.volume === 0;
-            if (!t.muted && this.audioMode === 'focus') this.focused = i;
+            if (!t.muted && this.audioMode === 'focus') this.focused = at();
             this.applyAudio();
         });
         $('.mv-volume').addEventListener('click', (e) => e.stopPropagation());
         $('.mv-pip').addEventListener('click', stop(() => PlayerCore.togglePictureInPicture(t.video).catch?.(() => {})));
-        $('.mv-fullscreen').addEventListener('click', stop(() => this.toggleFullscreen(i)));
+        $('.mv-fullscreen').addEventListener('click', stop(() => this.toggleFullscreen(at())));
 
-        t.video.addEventListener('playing', () => { this.setStatus(i, ''); this.setLoading(i, false); this.syncPlayIcon(i); showOverlay(); });
-        t.video.addEventListener('waiting', () => this.setLoading(i, true));
-        t.video.addEventListener('pause', () => { this.syncPlayIcon(i); overlay.classList.remove('hidden'); });
-        t.video.addEventListener('volumechange', () => this.syncVolumeUi(i));
+        t.video.addEventListener('playing', () => { this.setStatus(at(), ''); this.setLoading(at(), false); this.syncPlayIcon(at()); showOverlay(); });
+        t.video.addEventListener('waiting', () => this.setLoading(at(), true));
+        t.video.addEventListener('pause', () => { this.syncPlayIcon(at()); overlay.classList.remove('hidden'); });
+        t.video.addEventListener('volumechange', () => this.syncVolumeUi(at()));
     }
 
     togglePlay(i) {
@@ -337,10 +397,10 @@ export class MultiviewPage {
 
     toggleFullscreen(i) {
         const el = this.tiles[i].el;
-        // In cinema mode the grid itself is full screen: a tile goes full screen on top of
-        // it and returns to the grid, instead of leaving cinema mode.
+        // In full screen mode the grid itself is full screen: a tile goes full screen on top of
+        // it and returns to the grid, instead of leaving full screen mode.
         if (document.fullscreenElement === el) document.exitFullscreen?.();
-        else if (document.fullscreenElement && !this.inCinema) document.exitFullscreen?.();
+        else if (document.fullscreenElement && !this.inScreenMode) document.exitFullscreen?.();
         else el.requestFullscreen?.().catch(() => {});
     }
 
