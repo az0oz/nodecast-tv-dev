@@ -2,6 +2,8 @@
   <img src="client/public/img/logo-banner.png" alt="nodecast-tv" height="60" />
 </p>
 
+> **Fork of [technomancer702/nodecast-tv](https://github.com/technomancer702/nodecast-tv)** (based on 2.2.8). This version adds a Windows desktop app, Arabic with a right-to-left layout, Multiview improvements (full screen mode, stacked layout, moving tiles), casting to TVs and more — see [ROADMAP.md](ROADMAP.md). All credit for the original project goes to its author.
+
 # What is nodecast-tv?
 
 nodecast-tv is a modern, web-based IPTV player featuring Live TV, EPG, Movies (VOD), and Series support. Built with performance and user experience in mind.
