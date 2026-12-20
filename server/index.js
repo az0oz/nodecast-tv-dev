@@ -60,7 +60,7 @@ function findFFmpeg() {
         // In packaged Electron apps, ffmpeg-static returns path inside .asar archive
         // but the binary is actually unpacked to app.asar.unpacked
         if (ffmpegPath && ffmpegPath.includes('app.asar')) {
-            ffmpegPath = ffmpegPath.replace('app.asar', 'app.asar.unpacked');
+            ffmpegPath = ffmpegPath.replace(/app\.asar(?!\.unpacked)/, 'app.asar.unpacked');
         }
         console.log('FFmpeg binary configured at:', ffmpegPath);
         return ffmpegPath;
@@ -83,7 +83,8 @@ function findFFprobe() {
 
     // Try @ffprobe-installer/ffprobe package
     try {
-        const ffprobePath = require('@ffprobe-installer/ffprobe').path;
+        // In packaged Electron apps the binary sits in app.asar.unpacked
+        const ffprobePath = require('@ffprobe-installer/ffprobe').path?.replace(/app\.asar(?!\.unpacked)/, 'app.asar.unpacked');
         if (ffprobePath) {
             console.log('FFprobe binary configured at:', ffprobePath);
             return ffprobePath;
@@ -258,3 +259,6 @@ const server = app.listen(PORT, async () => {
         }
     }, 5000);
 });
+
+// The desktop app waits on this server's own 'listening'/'error' events
+module.exports = { app, server };

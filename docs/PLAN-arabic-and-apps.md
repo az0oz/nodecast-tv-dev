@@ -26,9 +26,11 @@ Size: ~450 English strings in `public/index.html`, `public/login.html` and ~30 J
 
 ## B. Windows .exe
 
-1. `desktop/main.js` ([Electron](https://www.electronjs.org/)): starts the nodecast server inside the app on a free port, opens the window, single instance.
-2. Data in `%APPDATA%\nodecast-tv` (not the install folder), so updates keep settings and sources.
-3. [electron-builder](https://www.electron.build/): NSIS installer; rebuild `better-sqlite3` for Electron; unpack ffmpeg/ffprobe from the archive.
+Done: `desktop/main.cjs`, `electron-builder.yml`, `npm run dist:win`.
+
+1. `desktop/main.cjs` ([Electron](https://www.electronjs.org/)): starts the nodecast server inside the app (port 3000, or a free one), opens the window, single instance, tray, window size remembered, external links in the browser, ffmpeg windows hidden and stopped on quit.
+2. Data in `%APPDATA%\nodecast-tv` (not the install folder), so updates keep settings and sources. Transcode cache there too (`NODECAST_CACHE_DIR`).
+3. [electron-builder](https://www.electron.build/): NSIS installer (English/Arabic); ffmpeg/ffprobe unpacked from the archive. `better-sqlite3` 13 ships N-API prebuilds that run in Node and Electron, so no native rebuild.
 4. Unsigned → Windows SmartScreen warns on first install (code signing is out of scope).
 5. Test: install, log in, play, transcode, cast; Windows Firewall prompt allows casting.
 

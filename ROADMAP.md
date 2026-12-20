@@ -2,7 +2,7 @@
 
 Principle: reuse proven open-source tools before building. Multi-source merging, EPG matching and failover can be delegated to [Dispatcharr](https://dispatcharr.github.io/Dispatcharr-Docs) placed in front of providers.
 
-Tests: `npm test` (193 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
+Tests: `npm test` (204 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
 
 ## Phase 1 — Foundations
 - [x] Remove duplicate/dead routes in `server/routes/proxy.js`
@@ -30,6 +30,11 @@ Tests: `npm test` (193 tests) · coverage: `npm run test:coverage`. New server c
 - [x] Programme reminders from the guide
 - [ ] Recording: delegate to [Threadfin](https://github.com/Threadfin/Threadfin) → Jellyfin/Plex DVR rather than building one
 - [ ] AirPlay: Safari's own picker works on the `<video>` element; no server-side AirPlay
+
+## Apps
+- [x] Arabic with right-to-left layout and a language switch
+- [x] Windows desktop app (Electron installer, server + UI in one, tray) — `npm run dist:win`
+- [ ] Android app (Capacitor client that connects to a nodecast server)
 
 ## Known limits of the current providers
 - Neither provider offers catch-up (`tv_archive` = 0) — Replay buttons stay hidden.

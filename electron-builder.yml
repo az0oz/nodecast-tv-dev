@@ -1,0 +1,41 @@
+# Windows desktop app: `npm run dist:win` -> release/nodecast-tv-Setup-<version>.exe
+appId: tv.nodecast.desktop
+productName: nodecast-tv
+copyright: GPL-3.0-only
+directories:
+  output: release
+  buildResources: desktop
+extraMetadata:
+  # package.json "main" stays server/index.js for the server version
+  main: desktop/main.cjs
+files:
+  - package.json
+  - desktop/**
+  - server/**
+  - shared/**
+  - dist/**
+  - "!**/*.map"
+  - "!**/{test,tests,__tests__,docs,example,examples}/**"
+# better-sqlite3 13 ships N-API prebuilds that run in Node and Electron alike: no rebuild
+npmRebuild: false
+asarUnpack:
+  # executables and native modules cannot run from inside the archive
+  - node_modules/ffmpeg-static/**
+  - node_modules/@ffprobe-installer/**
+  - "**/*.node"
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: desktop/icon.png
+  artifactName: nodecast-tv-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: nodecast-tv
+  installerLanguages: [en_US, ar_SA]
+  # keep sources, users and history when uninstalling/upgrading
+  deleteAppDataOnUninstall: false

@@ -39,7 +39,7 @@ nodecast-tv is a modern, web-based IPTV player featuring Live TV, EPG, Movies (V
 
 ### Prerequisites
 
-- Node.js (v14 or higher)
+- Node.js 22 or newer
 - npm
 
 ### Installation
@@ -63,6 +63,16 @@ nodecast-tv is a modern, web-based IPTV player featuring Live TV, EPG, Movies (V
     For development, `npm run dev` serves `client/` through Vite instead (no build step; changes show on reload, and the server restarts on backend changes).
 
 4.  Open your browser at `http://localhost:3000`.
+
+### Windows desktop app
+
+`npm run dist:win` builds `release/nodecast-tv-Setup-<version>.exe`, an installer that runs the server and the interface together as one app ([Electron](https://www.electronjs.org/) + [electron-builder](https://www.electron.build/)). `npm run desktop` runs it from source.
+
+- Data lives in `%APPDATA%\nodecast-tv\data` and survives updates and uninstalling. To move an existing server's setup over, copy its `data/` folder there while the app is closed.
+- The app listens on port 3000 (or a free port if 3000 is taken) on your whole network, so TVs can cast from it and other devices can open `http://<this-pc>:3000`. Allow it on **private** networks when Windows Firewall asks.
+- Closing the window keeps nodecast running in the tray; quit from the tray icon. Logs: `%APPDATA%\nodecast-tv\logs\main.log`.
+- F11 full screen, Ctrl+R reload, Ctrl+Shift+I developer tools.
+- The installer is not code-signed, so Windows SmartScreen warns the first time ("More info" → "Run anyway").
 
 ### Docker Deployment
 
