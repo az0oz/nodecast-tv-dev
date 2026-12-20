@@ -236,7 +236,7 @@ router.get('/xtream/:sourceId/vod_info', async (req, res) => {
 
 // Get Stream URL for playback
 // Returns the direct stream URL for a given stream ID
-router.get('/xtream/:sourceId/stream/:streamId/:type', async (req, res) => {
+router.get('/xtream/:sourceId/stream/:streamId/:type?', async (req, res) => {
     try {
         const source = await sources.getById(req.params.sourceId);
         if (!source || source.type !== 'xtream') {
@@ -412,12 +412,8 @@ router.get('/xtream/:sourceId/:action', async (req, res) => {
         const maxAgeHours = parseInt(maxAge) || DEFAULT_MAX_AGE_HOURS;
         const maxAgeMs = maxAgeHours * 60 * 60 * 1000;
 
-        // Actions that should be cached
-        const cacheableActions = [
-            'live_categories', 'live_streams',
-            'vod_categories', 'vod_streams',
-            'series_categories', 'series'
-        ];
+        // Only 'auth' and 'short_epg' reach here; specific routes above handle the rest
+        const cacheableActions = [];
 
         // Build cache key (include category_id if present)
         const cacheKey = category_id ? `${action}_${category_id}` : action;
@@ -437,30 +433,6 @@ router.get('/xtream/:sourceId/:action', async (req, res) => {
             case 'auth':
                 data = await api.authenticate();
                 break;
-            case 'live_categories':
-                data = await api.getLiveCategories();
-                break;
-            case 'live_streams':
-                data = await api.getLiveStreams(category_id);
-                break;
-            case 'vod_categories':
-                data = await api.getVodCategories();
-                break;
-            case 'vod_streams':
-                data = await api.getVodStreams(category_id);
-                break;
-            case 'vod_info':
-                data = await api.getVodInfo(vod_id);
-                break;
-            case 'series_categories':
-                data = await api.getSeriesCategories();
-                break;
-            case 'series':
-                data = await api.getSeries(category_id);
-                break;
-            case 'series_info':
-                data = await api.getSeriesInfo(series_id);
-                break;
             case 'short_epg':
                 data = await api.getShortEpg(stream_id, limit);
                 break;
@@ -478,85 +450,6 @@ router.get('/xtream/:sourceId/:action', async (req, res) => {
         console.error('Xtream proxy error:', err);
         res.status(500).json({ error: err.message });
     }
-});
-
-/**
- * Get Xtream stream URL
- * GET /api/proxy/xtream/:sourceId/stream/:streamId
- */
-router.get('/xtream/:sourceId/stream/:streamId/:type?', async (req, res) => {
-    try {
-        const source = await sources.getById(req.params.sourceId);
-        if (!source || source.type !== 'xtream') {
-            return res.status(404).json({ error: 'Xtream source not found' });
-        }
-
-        const api = xtreamApi.createFromSource(source);
-        const { streamId, type = 'live' } = req.params;
-        const { container = 'm3u8' } = req.query;
-
-        const url = api.buildStreamUrl(streamId, type, container);
-        res.json({ url });
-    } catch (err) {
-        console.error('Stream URL error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-/**
- * Fetch and parse EPG (with file-based caching)
- * GET /api/proxy/epg/:sourceId
- * Query params:
- *   - refresh=1  Force refresh, bypass cache
- *   - maxAge=N   Max cache age in hours (default 24)
- */
-router.get('/epg/:sourceId', async (req, res) => {
-    try {
-        const sourceId = req.params.sourceId;
-        const source = await sources.getById(sourceId);
-        if (!source || (source.type !== 'epg' && source.type !== 'xtream')) {
-            return res.status(404).json({ error: 'Valid EPG source not found' });
-        }
-
-        const forceRefresh = req.query.refresh === '1';
-        const maxAgeHours = parseInt(req.query.maxAge) || DEFAULT_MAX_AGE_HOURS;
-        const maxAgeMs = maxAgeHours * 60 * 60 * 1000;
-
-        // Check file cache (unless force refresh)
-        if (!forceRefresh) {
-            const cached = cache.get('epg', sourceId, 'data', maxAgeMs);
-            if (cached) {
-                return res.json(cached);
-            }
-        }
-
-        // Fetch fresh data
-        let url = source.url;
-        if (source.type === 'xtream') {
-            const api = xtreamApi.createFromSource(source);
-            url = api.getXmltvUrl();
-        }
-
-        const data = await epgParser.fetchAndParse(url);
-
-        // Store in file cache
-        cache.set('epg', sourceId, 'data', data);
-
-        res.json(data);
-    } catch (err) {
-        console.error('EPG proxy error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-/**
- * Clear cache for a source
- * DELETE /api/proxy/cache/:sourceId
- */
-router.delete('/cache/:sourceId', (req, res) => {
-    const sourceId = req.params.sourceId;
-    cache.clearSource(sourceId);
-    res.json({ success: true });
 });
 
 /**

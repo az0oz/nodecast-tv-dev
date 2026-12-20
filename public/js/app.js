@@ -22,6 +22,7 @@ class App {
         this.pages.series = new SeriesPage(this);
         this.pages.settings = new SettingsPage(this);
         this.pages.watch = new WatchPage(this);
+        this.globalSearch = new GlobalSearch(this);
 
         this.init();
     }
