@@ -540,5 +540,8 @@
   "server_responded_with": "Server responded with {{status}}",
   "stream_interrupted_retry": "Stream interrupted - press Play to retry",
   "provider_refused": "Provider refused ({{code}}) - connection limit reached?",
-  "checking_stream": "Checking stream…"
+  "checking_stream": "Checking stream…",
+  "cinema_mode": "Cinema",
+  "exit_cinema_mode": "Exit cinema",
+  "cinema_mode_hint": "Full screen for all tiles (C). Esc to leave."
 }

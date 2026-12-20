@@ -544,5 +544,8 @@
   "server_responded_with": "ردّ الخادم بالرمز {{status}}",
   "stream_interrupted_retry": "انقطع البث - اضغط تشغيل لإعادة المحاولة",
   "provider_refused": "رفض المزوّد ({{code}}) - هل بلغت حد الاتصالات؟",
-  "checking_stream": "جارٍ فحص البث…"
+  "checking_stream": "جارٍ فحص البث…",
+  "cinema_mode": "وضع السينما",
+  "exit_cinema_mode": "إنهاء وضع السينما",
+  "cinema_mode_hint": "ملء الشاشة لكل الشاشات (C). اضغط Esc للخروج."
 }

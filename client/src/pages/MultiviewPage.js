@@ -3,6 +3,8 @@
  * Each tile plays through TilePlayer (same probe/transcode/remux pipeline as the
  * main player) and carries the main player's control bar.
  * Audio: "Focused tile" plays one tile's sound; "All tiles" mixes every unmuted tile.
+ * Cinema mode: the whole grid goes full screen, edge to edge; the toolbar floats and
+ * shows only while the mouse moves. C toggles it, Esc leaves it.
  * Note: every tile is a separate provider connection (many plans allow only 1-2).
  */
 
@@ -11,7 +13,6 @@ import { PlayerCore } from '../player/PlayerCore.js';
 import { TilePlayer } from '../player/TilePlayer.js';
 import { escapeHtml } from '../utils/html.js';
 import { t } from '../core/i18n.js';
-import {  } from '../utils/episodes.js';
 
 export class MultiviewPage {
     static LAYOUTS = [2, 4];
@@ -27,6 +28,7 @@ export class MultiviewPage {
         pip: '<path d="M19 7h-8v6h8V7zm2-4H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14z"/>',
         fullscreen: '<path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/>',
         swap: '<path d="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/>',
+        cinema: '<path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/>',
         close: '<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>'
     };
 
@@ -96,12 +98,78 @@ export class MultiviewPage {
                     ${Object.entries(MultiviewPage.AUDIO_MODES).map(([k, v]) => `<button class="btn btn-ghost" data-audio="${k}">${t(`audio_mode_${k}`)}</button>`).join('')}
                 </div>
                 <span class="hint mv-hint">${t('each_tile_uses_one_provider_connection')}</span>
+                <button class="btn btn-primary mv-cinema-btn" title="${t('cinema_mode_hint')}">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">${MultiviewPage.ICONS.cinema}</svg>
+                    <span class="mv-cinema-enter">${t('cinema_mode')}</span>
+                    <span class="mv-cinema-exit">${t('exit_cinema_mode')}</span>
+                </button>
             </div>
             <div class="mv-grid" id="mv-grid"></div>`;
         document.querySelector('.main-content').appendChild(page);
         this.root = page;
         page.querySelectorAll('[data-layout]').forEach(b => b.addEventListener('click', () => this.setLayout(Number(b.dataset.layout))));
         page.querySelectorAll('[data-audio]').forEach(b => b.addEventListener('click', () => this.setAudioMode(b.dataset.audio)));
+        page.querySelector('.mv-cinema-btn').addEventListener('click', () => this.toggleCinema());
+        this.bindCinema();
+    }
+
+    // ---- Cinema mode -----------------------------------------------------------------
+
+    get inCinema() {
+        return this.root?.classList.contains('mv-cinema') ?? false;
+    }
+
+    toggleCinema() {
+        if (this.inCinema) this.exitCinema();
+        else this.enterCinema();
+    }
+
+    enterCinema() {
+        this.root.classList.add('mv-cinema');
+        // Only the full-screen element is visible: bring the shared dialog (Add channel, PIN) inside it
+        const modal = document.getElementById('modal');
+        if (modal && modal.parentElement !== this.root) {
+            this.modalHome = { parent: modal.parentElement, next: modal.nextSibling };
+            this.root.appendChild(modal);
+        }
+        this.revealCinemaUi();
+        this.root.requestFullscreen?.().catch(() => { /* still edge to edge inside the window */ });
+    }
+
+    exitCinema() {
+        if (!this.inCinema) return;
+        this.root.classList.remove('mv-cinema', 'mv-ui-visible');
+        clearTimeout(this.cinemaUiTimer);
+        if (this.modalHome) {
+            this.modalHome.parent.insertBefore(document.getElementById('modal'), this.modalHome.next);
+            this.modalHome = null;
+        }
+        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    }
+
+    /** Shows the floating toolbar and cursor, then hides them after 3s without movement. */
+    revealCinemaUi() {
+        if (!this.inCinema) return;
+        this.root.classList.add('mv-ui-visible');
+        clearTimeout(this.cinemaUiTimer);
+        this.cinemaUiTimer = setTimeout(() => {
+            // keep it while the pointer is on the toolbar
+            if (!this.root.querySelector('.mv-toolbar:hover')) this.root.classList.remove('mv-ui-visible');
+        }, 3000);
+    }
+
+    bindCinema() {
+        this.root.addEventListener('mousemove', () => this.revealCinemaUi());
+        document.addEventListener('fullscreenchange', () => {
+            // Esc (or the browser) left full screen: leave cinema too, unless a single
+            // tile went full screen on top of the cinema view and just came back.
+            if (!document.fullscreenElement && this.inCinema) this.exitCinema();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (!this.root.classList.contains('active') || e.ctrlKey || e.altKey || e.metaKey) return;
+            if (e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+            if (e.key === 'c' || e.key === 'C') { e.preventDefault(); this.toggleCinema(); }
+        });
     }
 
     async show() {
@@ -121,6 +189,7 @@ export class MultiviewPage {
     }
 
     hide() {
+        this.exitCinema();
         this.tiles.forEach((_, i) => this.stopTile(i));
     }
 
@@ -268,7 +337,10 @@ export class MultiviewPage {
 
     toggleFullscreen(i) {
         const el = this.tiles[i].el;
-        if (document.fullscreenElement) document.exitFullscreen?.();
+        // In cinema mode the grid itself is full screen: a tile goes full screen on top of
+        // it and returns to the grid, instead of leaving cinema mode.
+        if (document.fullscreenElement === el) document.exitFullscreen?.();
+        else if (document.fullscreenElement && !this.inCinema) document.exitFullscreen?.();
         else el.requestFullscreen?.().catch(() => {});
     }
 
