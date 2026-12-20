@@ -180,7 +180,10 @@ router.get('/', async (req, res) => {
                 console.error('[Probe] Failed:', message);
                 const fallback = { video: 'unknown', audio: 'unknown', container: 'unknown', compatible: false,
                     needsRemux: false, needsTranscode: true, error: message };
-                probeCache.set(cacheKey, { result: fallback, timestamp: Date.now() - (CACHE_TTL - 30000) });
+                // Provider refusals (e.g. connection busy) clear quickly: never serve them from cache
+                if (!/\b(401|403|404|406|429|458|509)\b/.test(message)) {
+                    probeCache.set(cacheKey, { result: fallback, timestamp: Date.now() - (CACHE_TTL - 30000) });
+                }
                 return fallback;
             }
         });

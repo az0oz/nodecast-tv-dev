@@ -14,6 +14,7 @@ class TilePlayer {
         this.hooks = hooks;
         this.hls = null;
         this.generation = 0;
+        this.stopped = true; // nothing playing: Play must start the stream again
         this.probe = typeof PlaybackProbe !== 'undefined' ? new PlaybackProbe(fetch) : null;
         this.sessions = typeof PlaybackSessions !== 'undefined' ? new PlaybackSessions(true) : null;
     }
@@ -63,6 +64,7 @@ class TilePlayer {
     /** @param {{sourceId: number, streamId: string, program?: string}} channel */
     async play(channel) {
         this.stop();
+        this.stopped = false;
         const gen = ++this.generation;
         const settings = this.settings();
         const format = settings.streamFormat || 'm3u8';
@@ -125,6 +127,7 @@ class TilePlayer {
             if (data.fatal) {
                 hls.destroy();
                 this.hls = null;
+                this.stopped = true; // Play retries the stream
             }
         });
         hls.loadSource(src);
@@ -132,6 +135,7 @@ class TilePlayer {
     }
 
     stop() {
+        this.stopped = true;
         this.generation++;
         this.probe?.cancel();
         this.sessions?.stop();

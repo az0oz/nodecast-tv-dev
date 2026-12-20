@@ -51,6 +51,17 @@ router.get('/health', async (req, res) => {
     }
 });
 
+// Simultaneous stream limit per Xtream source (used by Multiview)
+router.get('/limits', async (req, res) => {
+    try {
+        const { connectionLimits } = require('../services/sourceHealth');
+        res.json(await connectionLimits(await sources.getAll()));
+    } catch (err) {
+        console.error('Error reading connection limits:', err);
+        res.status(500).json({ error: 'Failed to read connection limits' });
+    }
+});
+
 // Get sources by type
 router.get('/type/:type', async (req, res) => {
     try {

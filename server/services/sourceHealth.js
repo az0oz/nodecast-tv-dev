@@ -4,6 +4,7 @@
  */
 const { getDb } = require('../db/sqlite');
 const { XtreamApi } = require('./xtreamApi');
+const { fetchRepaired } = require('./streamRedirect');
 
 const TIMEOUT_MS = 10000;
 const EXPIRY_WARN_DAYS = 7;
@@ -70,7 +71,7 @@ function itemCounts(sourceId) {
     return counts;
 }
 
-async function checkSource(source, { fetchImpl = fetch, now = Date.now() } = {}) {
+async function checkSource(source, { fetchImpl = fetchRepaired, now = Date.now() } = {}) {
     const started = Date.now();
     const base = { id: source.id, name: source.name, type: source.type, enabled: !!source.enabled };
     const extra = { lastSync: lastSync(source.id), counts: itemCounts(source.id) };
@@ -104,4 +105,32 @@ async function checkAll(sources, opts) {
     return Promise.all(sources.map(s => checkSource(s, opts)));
 }
 
-module.exports = { summarizeXtream, checkSource, checkAll };
+const LIMIT_TTL = 10 * 60 * 1000;
+const limitCache = new Map(); // sourceId -> { max, until }
+
+/**
+ * How many simultaneous streams each enabled Xtream source allows (null = unknown).
+ * Cached so Multiview can ask often without hitting the provider.
+ */
+async function connectionLimits(sources, { fetchImpl = fetchRepaired, now = Date.now() } = {}) {
+    const timed = withTimeout(fetchImpl, TIMEOUT_MS);
+    return Promise.all(sources.filter(s => s.enabled && s.type === 'xtream').map(async source => {
+        const cached = limitCache.get(source.id);
+        if (cached && cached.until > now) return { id: source.id, name: source.name, maxConnections: cached.max };
+        let max = null;
+        try {
+            const api = new XtreamApi(source.url, source.username, source.password);
+            const res = await timed(api.buildApiUrl(null));
+            if (res.ok) {
+                const value = Number((await res.json())?.user_info?.max_connections);
+                max = Number.isFinite(value) && value > 0 ? value : null;
+            }
+        } catch { /* unknown: don't block the user */ }
+        limitCache.set(source.id, { max, until: now + (max === null ? 60000 : LIMIT_TTL) });
+        return { id: source.id, name: source.name, maxConnections: max };
+    }));
+}
+
+function clearLimits() { limitCache.clear(); }
+
+module.exports = { summarizeXtream, checkSource, checkAll, connectionLimits, clearLimits };

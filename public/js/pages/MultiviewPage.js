@@ -57,9 +57,28 @@ class MultiviewPage {
         return tiles.map((t, i) => !!t.channel && !t.muted && (mode === 'all' || i === focused));
     }
 
+    /**
+     * Would starting this channel in tile `index` exceed its source's stream limit? Pure.
+     * @returns {string|null} message for the tile, or null when it may start
+     */
+    static limitMessage(tiles, index, channel, limits) {
+        const limit = (limits || []).find(l => l.id === channel?.sourceId);
+        if (!limit?.maxConnections) return null;
+        // Only tiles that are actually streaming hold a connection (not blocked, failed or stopped ones)
+        const used = tiles.filter((t, i) => i !== index && t.channel && t.channel.sourceId === channel.sourceId && !t.player?.stopped);
+        if (used.length < limit.maxConnections) return null;
+        const where = used.map(t => tiles.indexOf(t) + 1).join(', ');
+        const n = limit.maxConnections;
+        return `${limit.name} allows ${n} stream${n === 1 ? '' : 's'} at a time (in use by tile ${where}). Pick a channel from another source.`;
+    }
+
     /** Tile status text for an hls.js error (shown as soon as the provider refuses). Pure for tests. */
     static errorMessage(data) {
         const code = data?.response?.code;
+        const url = String(data?.frag?.url || data?.context?.url || data?.url || '');
+        if (url.includes('/api/transcode/')) {
+            return data?.fatal ? 'Stream interrupted - press Play to retry' : '';
+        }
         if ([401, 403, 404, 406, 429, 458, 509].includes(code)) {
             return `Provider refused (${code}) - connection limit reached?`;
         }
@@ -98,7 +117,12 @@ class MultiviewPage {
         this.layout = saved.layout;
         this.audioMode = saved.audioMode;
         this.render();
+        await this.loadLimits();
         saved.channels.forEach((ch, i) => { if (ch) this.playInTile(i, ch); });
+    }
+
+    async loadLimits() {
+        this.limits = await API.request('GET', '/sources/limits').catch(() => []);
     }
 
     hide() {
@@ -173,7 +197,6 @@ class MultiviewPage {
                 <div class="watch-bottom-bar">
                     <div class="watch-controls">
                         <button class="watch-btn watch-btn-lg mv-play" title="Play/Pause">${I('play', 'icon-play hidden')}${I('pause', 'icon-pause')}</button>
-                        <button class="watch-btn mv-stop" title="Stop">${I('stop')}</button>
                         <div class="watch-spacer"></div>
                         <button class="watch-btn mv-mute" title="Mute">${I('vol', 'icon-vol')}${I('muted', 'icon-muted hidden')}</button>
                         <input type="range" class="watch-volume mv-volume" min="0" max="100" value="80" aria-label="Volume">
@@ -210,7 +233,6 @@ class MultiviewPage {
         $('.mv-change').addEventListener('click', stop(() => this.pick(i)));
         $('.mv-close').addEventListener('click', stop(() => { this.stopTile(i); t.channel = null; this.updateTile(i); this.save(); }));
         $('.mv-play').addEventListener('click', stop(() => this.togglePlay(i)));
-        $('.mv-stop').addEventListener('click', stop(() => { t.player.stop(); this.syncPlayIcon(i); }));
         $('.mv-mute').addEventListener('click', stop(() => this.toggleMute(i)));
         $('.mv-volume').addEventListener('input', (e) => {
             t.volume = Number(e.target.value) / 100;
@@ -233,7 +255,7 @@ class MultiviewPage {
     togglePlay(i) {
         const t = this.tiles[i];
         if (!t.channel) return;
-        if (!t.video.currentSrc && !t.player.hls) return this.playInTile(i, t.channel); // after Stop
+        if (t.player.stopped) return this.playInTile(i, t.channel); // after an error or refusal
         if (t.video.paused) t.video.play().catch(() => {});
         else t.video.pause();
     }
@@ -259,7 +281,7 @@ class MultiviewPage {
 
     syncPlayIcon(i) {
         const t = this.tiles[i];
-        const playing = !t.video.paused && !!t.video.currentSrc;
+        const playing = !t.video.paused && !t.player.stopped;
         t.el.querySelector('.mv-play .icon-play').classList.toggle('hidden', playing);
         t.el.querySelector('.mv-play .icon-pause').classList.toggle('hidden', !playing);
     }
@@ -352,8 +374,9 @@ class MultiviewPage {
                 // Channels only: skips movies, series and the guide (much faster)
                 const data = await API.search(input.value, { limit: 20, types: 'channels' }).catch(() => ({ channels: [] }));
                 if (id !== requestId) return; // a newer search is on its way
+                const full = (c) => !!MultiviewPage.limitMessage(this.tiles, i, { sourceId: c.sourceId }, this.limits);
                 results.innerHTML = (data.channels || []).map((c, idx) =>
-                    `<button class="mv-result" data-idx="${idx}">${GlobalSearch.escape(c.name)} <span class="hint">${GlobalSearch.escape(c.sourceName || '')}</span></button>`).join('')
+                    `<button class="mv-result${full(c) ? ' mv-result-full' : ''}" data-idx="${idx}">${GlobalSearch.escape(c.name)} <span class="hint">${GlobalSearch.escape(c.sourceName || '')}${full(c) ? ' · stream limit reached' : ''}</span></button>`).join('')
                     || '<p class="hint">No channels</p>';
                 results.querySelectorAll('.mv-result').forEach(b => b.addEventListener('click', () => {
                     const c = data.channels[Number(b.dataset.idx)];
@@ -373,6 +396,13 @@ class MultiviewPage {
     async playInTile(i, channel) {
         const t = this.tiles[i];
         if (!t) return;
+        const blocked = MultiviewPage.limitMessage(this.tiles, i, channel, this.limits);
+        if (blocked) {
+            t.player.stop();
+            t.channel = channel;
+            this.updateTile(i, blocked);
+            return;
+        }
         t.channel = channel;
         this.updateTile(i);
         this.setLoading(i, true);

@@ -50,19 +50,35 @@ test('tiles use the main player pipeline: transcode HEVC/AC3, remux raw TS, else
         '/api/remux?url=http%3A%2F%2Fp%2F1.ts&audioCodecs=aac%2Cac3&program=2');
 });
 
+test('a source is never asked for more streams than its plan allows', () => {
+    const limits = [{ id: 2, name: 'Falcon', maxConnections: 1 }, { id: 3, name: 'Smarters', maxConnections: 2 }, { id: 9, name: 'Unknown', maxConnections: null }];
+    const tiles = [{ channel: { sourceId: 2 } }, { channel: null }, { channel: { sourceId: 3 } }, { channel: null }];
+    assert.match(MultiviewPage.limitMessage(tiles, 1, { sourceId: 2 }, limits), /Falcon allows 1 stream at a time \(in use by tile 1\)/);
+    assert.equal(MultiviewPage.limitMessage(tiles, 0, { sourceId: 2 }, limits), null); // replacing the tile's own channel
+    assert.equal(MultiviewPage.limitMessage(tiles, 1, { sourceId: 3 }, limits), null); // 1 of 2 used
+    assert.equal(MultiviewPage.limitMessage(tiles, 1, { sourceId: 9 }, limits), null); // unknown limit: allow
+    assert.equal(MultiviewPage.limitMessage(tiles, 1, { sourceId: 2 }, []), null); // limits not loaded yet
+    const idle = [{ channel: { sourceId: 2 }, player: { stopped: true } }, { channel: null }];
+    assert.equal(MultiviewPage.limitMessage(idle, 1, { sourceId: 2 }, limits), null); // a blocked/failed tile holds no connection
+});
+
 test('provider refusals are reported immediately; other non-fatal errors stay quiet', () => {
     assert.match(MultiviewPage.errorMessage({ fatal: false, response: { code: 404 } }), /connection limit/);
     assert.match(MultiviewPage.errorMessage({ fatal: true, response: { code: 458 } }), /refused \(458\)/);
     assert.equal(MultiviewPage.errorMessage({ fatal: false, details: 'bufferStalledError' }), '');
     assert.equal(MultiviewPage.errorMessage({ fatal: true, response: { code: 500 } }), 'Stream error 500');
     assert.equal(MultiviewPage.errorMessage({ fatal: true }), 'Stream error');
+    // nodecast's own transcode segments are not provider refusals
+    assert.equal(MultiviewPage.errorMessage({ fatal: false, response: { code: 404 }, frag: { url: 'http://localhost/api/transcode/abc/seg5.ts' } }), '');
+    assert.match(MultiviewPage.errorMessage({ fatal: true, response: { code: 404 }, frag: { url: 'http://localhost/api/transcode/abc/seg5.ts' } }), /press Play to retry/);
 });
 
 test('tile markup carries the main player controls', () => {
     const html = MultiviewPage.tileHtml();
-    for (const cls of ['watch-overlay', 'watch-top-bar', 'transcode-status', 'watch-bottom-bar', 'watch-btn-lg', 'watch-volume', 'mv-mute', 'mv-pip', 'mv-fullscreen', 'mv-stop']) {
+    for (const cls of ['watch-overlay', 'watch-top-bar', 'transcode-status', 'watch-bottom-bar', 'watch-btn-lg', 'watch-volume', 'mv-mute', 'mv-pip', 'mv-fullscreen']) {
         assert.ok(html.includes(cls), cls);
     }
+    assert.ok(!html.includes('mv-stop'), 'tiles have no Stop button (✕ ends the stream)');
 });
 
 test('multiview page is registered with a nav link and scripts in order', () => {

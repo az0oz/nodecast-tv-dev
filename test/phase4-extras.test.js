@@ -142,3 +142,23 @@ test('reminders fire a minute early and expire ten minutes after start', () => {
     assert.deepEqual(keep.map(r => r.channelId), ['a']);
     assert.equal(Reminders.key({ channelId: 'x', start: 1 }), 'x|1');
 });
+
+test('connection limits per Xtream source are read once and cached', async () => {
+    health.clearLimits();
+    let calls = 0;
+    const fetchImpl = async () => {
+        calls++;
+        return { ok: true, json: async () => ({ user_info: { max_connections: '1' } }) };
+    };
+    const sources = [
+        { id: 2, name: 'Falcon', type: 'xtream', enabled: true, url: 'http://p.example', username: 'u', password: 'p' },
+        { id: 4, name: 'EPG', type: 'epg', enabled: true, url: 'http://e.example' },
+        { id: 5, name: 'Off', type: 'xtream', enabled: false, url: 'http://o.example', username: 'u', password: 'p' }
+    ];
+    assert.deepEqual(await health.connectionLimits(sources, { fetchImpl }), [{ id: 2, name: 'Falcon', maxConnections: 1 }]);
+    await health.connectionLimits(sources, { fetchImpl });
+    assert.equal(calls, 1);
+    health.clearLimits();
+    const down = await health.connectionLimits(sources, { fetchImpl: async () => { throw new Error('down'); } });
+    assert.deepEqual(down, [{ id: 2, name: 'Falcon', maxConnections: null }]); // unknown never blocks playback
+});

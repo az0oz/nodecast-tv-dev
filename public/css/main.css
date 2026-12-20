@@ -5207,6 +5207,7 @@ body.mini-live #video-container:focus-within .mini-player-bar { opacity: 1; }
 .mv-results { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; margin-top: var(--space-sm); overflow-y: auto; }
 .mv-result { padding: var(--space-sm); color: var(--color-text-primary); text-align: left; background: none; border: none; border-radius: var(--radius-sm); cursor: pointer; }
 .mv-result:hover { background: var(--color-bg-hover); }
+.mv-result-full { opacity: 0.55; }
 @media (max-width: 768px) {
   .mv-grid[data-layout="2"], .mv-grid[data-layout="4"] { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(180px, 1fr); }
   .mv-hint { margin-left: 0; }
