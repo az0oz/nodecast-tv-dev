@@ -5,8 +5,8 @@
  *   - chromecasts : Chromecast / Google TV (mDNS + castv2)
  *   - dlnacasts   : DLNA / UPnP media renderers (most Samsung, LG, Sony smart TVs)
  *
- * The server sends the provider URL straight to the TV, so the TV never needs
- * nodecast credentials and works from any browser (including phones).
+ * The TV gets nodecast's own H.264/AAC stream through a one-off link (see castStreams.js),
+ * so it never needs nodecast credentials and works from any browser (including phones).
  * Docker: discovery needs `network_mode: host`.
  */
 const EventEmitter = require('events');
@@ -28,6 +28,12 @@ class CastManager extends EventEmitter {
         this.devices = new Map(); // id -> { id, name, type, host, player }
         this.sessions = new Map(); // deviceId -> { title, startedAt, url }
         this.idleTimer = null;
+    }
+
+    /** "Smart-TV-Pro-2dc30fa4557529dfcf9a34ace268fad1" -> "Smart-TV-Pro". Pure. */
+    static displayName(name) {
+        const clean = String(name || '').replace(/[-_ ]?[0-9a-f]{32}$/i, '').trim();
+        return clean || String(name || '');
     }
 
     static deviceId(type, player) {
@@ -66,7 +72,7 @@ class CastManager extends EventEmitter {
     addDevice(type, player) {
         if (!player?.name) return;
         const id = CastManager.deviceId(type, player);
-        this.devices.set(id, { id, name: player.name, type, host: player.host || null, player });
+        this.devices.set(id, { id, name: CastManager.displayName(player.name), type, host: player.host || null, player });
         this.emit('devices');
     }
 
@@ -113,6 +119,28 @@ class CastManager extends EventEmitter {
         });
     }
 
+    /** Normalised playback state from the TV. */
+    status(deviceId) {
+        const { player } = this.getPlayer(deviceId);
+        return new Promise((resolve) => {
+            if (typeof player.status !== 'function') return resolve({ state: 'UNKNOWN' });
+            const timer = setTimeout(() => resolve({ state: 'UNKNOWN' }), 5000);
+            player.status((err, status) => {
+                clearTimeout(timer);
+                resolve(CastManager.normalizeStatus(err ? null : status, this.sessions.has(deviceId)));
+            });
+        });
+    }
+
+    /** Chromecast media status or DLNA status -> { state, idleReason, volume }. Pure. */
+    static normalizeStatus(status, casting) {
+        if (!status) return { state: casting ? 'UNKNOWN' : 'IDLE' };
+        const state = String(status.playerState || status.TransportState || 'UNKNOWN').toUpperCase()
+            .replace('PAUSED_PLAYBACK', 'PAUSED').replace('STOPPED', 'IDLE').replace('TRANSITIONING', 'BUFFERING');
+        const volume = status.volume?.level ?? status.volume ?? null;
+        return { state, idleReason: status.idleReason || null, volume: typeof volume === 'number' ? volume : null };
+    }
+
     control(deviceId, action, value) {
         const { player } = this.getPlayer(deviceId);
         const actions = {
@@ -133,20 +161,4 @@ class CastManager extends EventEmitter {
     }
 }
 
-/**
- * Pick the URL and MIME type the TV should get.
- * Chromecast handles HLS best; DLNA renderers handle MPEG-TS / MP4 best.
- */
-function castMedia({ deviceType, type, buildUrl, directUrl, container }) {
-    if (type === 'live') {
-        if (directUrl) return { url: directUrl, contentType: /\.m3u8(\?|$)/i.test(directUrl) ? 'application/x-mpegURL' : 'video/mp2t', live: true };
-        return deviceType === 'chromecast'
-            ? { url: buildUrl('m3u8'), contentType: 'application/x-mpegURL', live: true }
-            : { url: buildUrl('ts'), contentType: 'video/mp2t', live: true };
-    }
-    const ext = String(container || 'mp4').toLowerCase();
-    const mime = { mp4: 'video/mp4', m4v: 'video/mp4', mkv: 'video/x-matroska', webm: 'video/webm', ts: 'video/mp2t', avi: 'video/x-msvideo', m3u8: 'application/x-mpegURL' }[ext] || 'video/mp4';
-    return { url: directUrl || buildUrl(ext), contentType: mime, live: false };
-}
-
-module.exports = { CastManager, castMedia };
+module.exports = { CastManager };

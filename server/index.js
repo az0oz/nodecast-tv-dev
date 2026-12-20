@@ -178,6 +178,8 @@ process.on('SIGTERM', async () => {
 });
 
 // API Routes
+// TV stream links (token-authenticated, see routes/castStream.js)
+app.use('/cast', require('./routes/castStream'));
 app.get('/api/health', require('./services/health'));
 app.get('/api/version', (req, res) => res.json({ version: require('../package.json').version }));
 app.use('/api', auth.requireSameOrigin);

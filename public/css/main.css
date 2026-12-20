@@ -5137,6 +5137,46 @@ body.mini-live #video-container:focus-within .mini-player-bar { opacity: 1; }
 }
 .cast-bar.hidden { display: none; }
 .cast-bar-text { overflow: hidden; font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; }
+.cast-bar-icon { display: flex; color: var(--color-accent); }
+.cast-bar-icon .icon { width: 20px; height: 20px; }
+.cast-bar-state { color: var(--color-text-secondary); }
+.cast-bar .watch-btn { width: 34px; height: 34px; }
+.cast-bar .watch-btn .icon { width: 20px; height: 20px; }
+.cast-btn.active { color: var(--color-accent); }
+.cast-device.current { border-color: var(--color-accent); }
+.cast-device.connecting { border-color: var(--color-accent); opacity: 1; }
+.cast-device:disabled { cursor: default; opacity: 0.6; }
+.cast-picker-what { display: flex; align-items: center; gap: var(--space-sm); margin: 0 0 var(--space-md); color: var(--color-text-secondary); font-size: 0.875rem; }
+.cast-picker-what .icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--color-accent); }
+.cast-picker-what span { overflow: hidden; color: var(--color-text-primary); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+
+/* "Playing on TV" screen inside the player */
+.cast-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  color: #fff;
+  text-align: center;
+  background: radial-gradient(circle at 50% 40%, var(--color-accent-dim), rgba(0, 0, 0, 0.92) 60%), #000;
+  cursor: default;
+}
+.cast-screen-icon { display: flex; color: var(--color-accent); }
+.cast-screen-icon .icon { width: 56px; height: 56px; }
+.cast-screen-device { font-size: 0.95rem; color: rgba(255, 255, 255, 0.75); }
+.cast-screen-device b { color: #fff; }
+.cast-screen-title { max-width: 90%; overflow: hidden; font-size: 1.35rem; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; }
+.cast-screen-state { min-height: 1.2em; font-size: 0.875rem; color: rgba(255, 255, 255, 0.7); }
+.cast-screen-state.failed { color: #fca5a5; }
+.cast-controls { display: flex; align-items: center; gap: var(--space-md); margin-top: var(--space-sm); }
+.cast-controls .btn { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.cast-controls .btn .icon { width: 16px; height: 16px; }
+.cast-screen-hint { margin: var(--space-xs) 0 0; font-size: 0.8rem; color: rgba(255, 255, 255, 0.5); }
 
 /* =====================================================
    Multiview

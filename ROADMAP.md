@@ -2,7 +2,7 @@
 
 Principle: reuse proven open-source tools before building. Multi-source merging, EPG matching and failover can be delegated to [Dispatcharr](https://dispatcharr.github.io/Dispatcharr-Docs) placed in front of providers.
 
-Tests: `npm test` (184 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
+Tests: `npm test` (191 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
 
 ## Phase 1 — Foundations
 - [x] Remove duplicate/dead routes in `server/routes/proxy.js`
@@ -23,7 +23,7 @@ Tests: `npm test` (184 tests) · coverage: `npm run test:coverage`. New server c
 - [x] Mini player, installable PWA, themes (Dark/OLED/Light) + accent colours
 
 ## Phase 4 — Power features
-- [x] **Cast to TV** (server-side): Chromecast via `chromecasts`, DLNA smart TVs via `dlnacasts`; URL resolved from the stored source, remote bar (pause/play/stop). Docker needs `network_mode: host`.
+- [x] **Cast to TV** (server-side): Chromecast via `chromecasts`, DLNA smart TVs via `dlnacasts`. The TV gets nodecast's own H.264/AAC stream (HLS for Chromecast, MPEG-TS for DLNA) through a one-off token link on the LAN address; "Playing on TV" screen with live TV status, channel switching sends to the TV, bar on other pages. Docker needs `network_mode: host` (or `CAST_BASE_URL`). Windows Firewall must allow Node on private networks.
 - [x] Multiview (2/4 tiles, transcodes HEVC like the main player, per-tile controls, focused or all-tiles audio, never opens more streams than a source allows)
 - [x] Source health in Settings (reachability, latency, expiry, connections, counts, last sync)
 - [x] Parental PIN lock (keywords on names/categories, 1-hour unlock, rate limited)

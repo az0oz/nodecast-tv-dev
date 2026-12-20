@@ -195,4 +195,6 @@ router.get('/', async (req, res) => {
     } finally { cancellation.dispose(); }
 });
 
+router.probeStream = probeStream;
+router.analyzeProbeResult = analyzeProbeResult;
 module.exports = router;

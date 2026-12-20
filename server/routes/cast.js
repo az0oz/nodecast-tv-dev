@@ -1,9 +1,12 @@
 const express = require('express');
 const router = express.Router();
-const { sources } = require('../db');
+const db = require('../db');
+const { sources } = db;
 const { getDb } = require('../db/sqlite');
 const xtreamApi = require('../services/xtreamApi');
-const { CastManager, castMedia } = require('../services/castManager');
+const { CastManager } = require('../services/castManager');
+let castStreams = require('../services/castStreams');
+const { probeStream, analyzeProbeResult } = require('./probe');
 
 let manager = null;
 const getManager = () => (manager ||= new CastManager());
@@ -36,22 +39,34 @@ router.post('/play', async (req, res) => {
         const source = await sources.getById(Number(sourceId));
         if (!source || !source.enabled) return res.status(404).json({ error: 'Source not found' });
 
-        let buildUrl = null;
-        let directUrl = null;
+        let providerUrl = null;
         if (source.type === 'xtream') {
             const api = xtreamApi.createFromSource(source);
             const kind = { live: 'live', movie: 'vod', series: 'series' }[type];
-            buildUrl = (ext) => api.buildStreamUrl(String(streamId), kind, ext);
+            providerUrl = api.buildStreamUrl(String(streamId), kind, type === 'live' ? 'ts' : String(container || 'mp4'));
         } else {
             const row = getDb().prepare(`SELECT stream_url FROM playlist_items WHERE source_id = ? AND item_id = ?`)
                 .get(source.id, String(streamId));
-            directUrl = row?.stream_url;
-            if (!directUrl) return res.status(404).json({ error: 'Stream not found' });
+            providerUrl = row?.stream_url;
+            if (!providerUrl) return res.status(404).json({ error: 'Stream not found' });
         }
 
-        const media = castMedia({ deviceType: device.type, type, buildUrl, directUrl, container });
+        const settings = await db.settings.get();
+        const userAgent = db.getUserAgent(settings);
+        const ffprobePath = req.app.locals.ffprobePath;
+        const stream = await castStreams.prepare({
+            deviceId, deviceType: device.type, providerUrl, live: type === 'live', container,
+            ownerId: req.user?.id ?? 'anon', ffmpegPath: req.app.locals.ffmpegPath || 'ffmpeg', settings, userAgent,
+            ffprobe: ffprobePath ? async (url) => analyzeProbeResult(await probeStream(url, ffprobePath, userAgent, 15000), url) : null
+        });
+        const url = stream.direct || (await castStreams.baseUrl(device.host, req.socket.localPort)) + stream.path;
         const safePoster = typeof poster === 'string' && /^https?:\/\//i.test(poster) ? poster : undefined;
-        await mgr.play(deviceId, { ...media, title: String(title || '').slice(0, 200), poster: safePoster });
+        try {
+            await mgr.play(deviceId, { url, contentType: stream.contentType, live: stream.live, title: String(title || '').slice(0, 200), poster: safePoster });
+        } catch (err) {
+            if (stream.token) await castStreams.release(stream.token);
+            throw Object.assign(new Error(`The TV could not load the stream (${err.message})`), { status: 502 });
+        }
         res.json({ ok: true, device: { id: device.id, name: device.name, type: device.type } });
     } catch (err) {
         console.warn('[Cast] Play failed:', err.message);
@@ -59,18 +74,25 @@ router.post('/play', async (req, res) => {
     }
 });
 
+/** GET /api/cast/status?deviceId= - what the TV is doing: { state, idleReason, volume } */
+router.get('/status', async (req, res) => {
+    try { res.json(await getManager().status(String(req.query.deviceId || ''))); } catch (err) { fail(res, err); }
+});
+
 /** POST /api/cast/control { deviceId, action: pause|resume|stop|volume|seek, value? } */
 router.post('/control', async (req, res) => {
     const { deviceId, action, value } = req.body || {};
     try {
-        await getManager().control(deviceId, action, value);
+        await getManager().control(deviceId, action, value).catch(err => { if (action !== 'stop') throw err; });
+        if (action === 'stop') await castStreams.releaseDevice(deviceId); // free the provider connection
         res.json({ ok: true });
     } catch (err) {
         fail(res, err);
     }
 });
 
-// Tests inject a manager with fake devices
+// Tests inject a manager with fake devices and a fake stream builder
 router.setManager = (m) => { manager = m; };
+router.setStreams = (s) => { castStreams = s; };
 
 module.exports = router;

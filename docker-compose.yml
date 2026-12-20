@@ -15,3 +15,4 @@ services:
       - NODE_ENV=production
       - PORT=3000 # Internal container port
       # - TMDB_API_KEY=your_key # optional: posters, cast, trailers from TMDB
+      # - CAST_BASE_URL=http://192.168.1.10:3000 # optional: address TVs use to reach nodecast (when auto-detect picks the wrong one)
