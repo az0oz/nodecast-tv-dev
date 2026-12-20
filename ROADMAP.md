@@ -2,26 +2,36 @@
 
 Principle: reuse proven open-source tools before building. Multi-source merging, EPG matching and failover can be delegated to [Dispatcharr](https://dispatcharr.github.io/Dispatcharr-Docs) placed in front of providers.
 
+Tests: `npm test` (169 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
+
 ## Phase 1 — Foundations
-- [ ] Remove duplicate/dead routes in `server/routes/proxy.js`
-- [ ] Serve Movies/Series from the synced SQLite catalog (Xtream + M3U), not live provider calls
-- [ ] Global search API + UI (channels, movies, series, EPG)
-- [ ] Per-user settings and hidden items
-- [ ] One shared player engine (consider Vidstack / Shaka Player) replacing duplicated `VideoPlayer.js` / `WatchPage.js` logic
+- [x] Remove duplicate/dead routes in `server/routes/proxy.js`
+- [x] Global search API + UI (channels, movies, series, EPG) — `/` or Ctrl+K
+- [x] Per-user settings (theme, player prefs, volume, speed…)
+- [x] Shared player helpers (`PlayerCore`) used by both players — chosen over a full Vidstack/Shaka swap to avoid rewriting two working players
+- [ ] M3U movies/series detection — skipped for now: no M3U sources configured (Movies/Series already read from SQLite for Xtream)
 
 ## Phase 2 — Watchability
-- [ ] Catch-up / start-over / timeshift via Xtream `tv_archive` (ref: uniplayer catch-up spec, crispy-catchup)
-- [ ] Fast zapping (hls.js live tuning, instant channel overlay)
-- [ ] Skip intro, up-next countdown, playback speed, stream stats
+- [x] Catch-up / start-over via Xtream `tv_archive` (timeshift URL, per-source time offset)
+- [x] Fast zapping: number-key entry, Backspace = previous channel, fragment prefetch
+- [x] Skip intro, playback speed (remembered), stream stats (Shift+S), Media Session
 
 ## Phase 3 — Design
-- [ ] Swimlane home (continue watching, live favorites, recently added)
-- [ ] TMDB metadata: backdrops, logos, trailers, cast (cache locally)
-- [ ] Guide grid: now-line, progress, genre colors, mini preview
-- [ ] Mini player, PWA manifest + Media Session, themes
+- [x] Home lanes incl. Top Rated Movies
+- [x] TMDB metadata: backdrops, plot/year/rating fill-in, genres, cast, trailers (cached in SQLite)
+- [x] Guide now-line (existing), programme details escaped, Replay / Watch from start
+- [x] Mini player, installable PWA, themes (Dark/OLED/Light) + accent colours
 
 ## Phase 4 — Power features
-- [ ] **Cast to TV button** (server-side): Chromecast via `chromecasts`/castv2, DLNA via `dlnacasts`, AirPlay via Safari picker. Signed short-lived stream URLs; H.264/AAC HLS output; remote controls. Docker needs `network_mode: host`.
-- [ ] Multiview (2/4 tiles)
-- [ ] Reminders, profiles + PIN, source health dashboard
-- [ ] Recording: delegate to Threadfin → Jellyfin rather than building a DVR
+- [x] **Cast to TV** (server-side): Chromecast via `chromecasts`, DLNA smart TVs via `dlnacasts`; URL resolved from the stored source, remote bar (pause/play/stop). Docker needs `network_mode: host`.
+- [x] Multiview (2/4 tiles, audio follows focus, connection-limit errors shown)
+- [x] Source health in Settings (reachability, latency, expiry, connections, counts, last sync)
+- [x] Parental PIN lock (keywords on names/categories, 1-hour unlock, rate limited)
+- [x] Programme reminders from the guide
+- [ ] Recording: delegate to [Threadfin](https://github.com/Threadfin/Threadfin) → Jellyfin/Plex DVR rather than building one
+- [ ] AirPlay: Safari's own picker works on the `<video>` element; no server-side AirPlay
+
+## Known limits of the current providers
+- Neither provider offers catch-up (`tv_archive` = 0) — Replay buttons stay hidden.
+- Both providers' XMLTV feeds are empty — add an external EPG source (e.g. iptv-org/epg, epgshare01) for guide data and reminders.
+- Each account allows 1 connection — Multiview needs one tile per source, or more connections.

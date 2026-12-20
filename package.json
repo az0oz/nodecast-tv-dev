@@ -7,7 +7,8 @@
     "scripts": {
         "start": "node server/index.js",
         "dev": "node --watch server/index.js",
-        "test": "node --test"
+        "test": "node --test",
+        "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=test/** --test-coverage-exclude=node_modules/**"
     },
     "dependencies": {
         "@ffprobe-installer/ffprobe": "^2.1.2",
