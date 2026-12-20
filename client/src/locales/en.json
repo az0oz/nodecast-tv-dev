@@ -550,5 +550,9 @@
   "move_left": "Move left",
   "move_right": "Move right",
   "move_up": "Move up",
-  "move_down": "Move down"
+  "move_down": "Move down",
+  "all_source_channels_hidden_one": "The only {{name}} channel is hidden.",
+  "all_source_channels_hidden_other": "All {{n}} {{name}} channels are hidden.",
+  "show_them": "Show them",
+  "ask_admin_to_show_channels": "Ask an admin to show them in Settings → Content."
 }

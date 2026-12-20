@@ -63,6 +63,7 @@ export const API = {
 
     // Channels (hidden items)
     channels: {
+        hiddenSummary: (type = 'live') => API.request('GET', `/channels/hidden/summary?type=${type}`),
         getHidden: (sourceId = null) => API.request('GET', `/channels/hidden${sourceId ? `?sourceId=${sourceId}` : ''}`),
         hide: (sourceId, itemType, itemId) => API.request('POST', '/channels/hide', { sourceId, itemType, itemId }),
         show: (sourceId, itemType, itemId) => API.request('POST', '/channels/show', { sourceId, itemType, itemId }),

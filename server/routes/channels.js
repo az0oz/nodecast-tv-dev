@@ -121,6 +121,24 @@ router.post('/show', async (req, res) => {
 });
 
 // Check hidden status
+/**
+ * Hidden counts per source for one content type, so the UI can tell a source whose
+ * channels are all hidden apart from one that has none.
+ * GET /api/channels/hidden/summary?type=live -> [{ sourceId, total, hidden }]
+ */
+router.get('/hidden/summary', (req, res) => {
+    try {
+        const type = ['live', 'movie', 'series'].includes(req.query.type) ? req.query.type : 'live';
+        const rows = getDb().prepare(`
+            SELECT source_id AS sourceId, COUNT(*) AS total, SUM(is_hidden) AS hidden
+            FROM playlist_items WHERE type = ? GROUP BY source_id`).all(type);
+        res.json(rows.map(r => ({ sourceId: r.sourceId, total: r.total, hidden: r.hidden || 0 })));
+    } catch (err) {
+        console.error('Error hidden summary:', err);
+        res.status(500).json({ error: 'Failed to read hidden summary' });
+    }
+});
+
 router.get('/hidden/check', async (req, res) => {
     try {
         const { sourceId, itemType, itemId } = req.query;

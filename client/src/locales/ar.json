@@ -554,5 +554,9 @@
   "move_left": "نقل لليسار",
   "move_right": "نقل لليمين",
   "move_up": "نقل للأعلى",
-  "move_down": "نقل للأسفل"
+  "move_down": "نقل للأسفل",
+  "all_source_channels_hidden_one": "قناة {{name}} الوحيدة مخفية.",
+  "all_source_channels_hidden_other": "كل قنوات {{name}} ({{n}}) مخفية.",
+  "show_them": "إظهارها",
+  "ask_admin_to_show_channels": "اطلب من المسؤول إظهارها من الإعدادات ← المحتوى."
 }

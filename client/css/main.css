@@ -5488,3 +5488,13 @@ html[lang="ar"] body {
 }
 #page-multiview.mv-screen-mode.mv-ui-visible .mv-toolbar-handle::after { opacity: 0; }
 #page-multiview.mv-screen-mode.mv-idle .mv-toolbar-handle::after { opacity: 0; }
+
+/* Live TV: notice for a source whose channels are all hidden */
+.hidden-source-notice { display: flex; flex-direction: column; gap: var(--space-xs); margin: var(--space-sm); }
+.hidden-source-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md); font-size: 0.8125rem; color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary, rgba(255, 255, 255, 0.04)); border: 1px solid rgba(250, 204, 21, 0.35);
+  border-inline-start: 3px solid #facc15; border-radius: var(--radius-sm);
+}
+.hidden-source-row span:first-child { flex: 1; min-width: 160px; }

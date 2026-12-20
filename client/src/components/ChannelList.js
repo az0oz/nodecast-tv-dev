@@ -382,8 +382,11 @@ export class ChannelList {
           <p class="hint">${searchTerm ? t('try_a_different_search_term') : t('add_a_source_in_settings_to_get_started')}</p>
         </div>
       `;
+            this.renderHiddenSourcesNotice();
             return;
         }
+
+        this.renderHiddenSourcesNotice();
 
         // Wrap container content in a specific list div to append to
         this.listContainer = document.createElement('div');
@@ -846,11 +849,56 @@ export class ChannelList {
      */
     async loadHiddenItems() {
         try {
-            const items = await API.channels.getHidden();
+            const [items, summary] = await Promise.all([
+                API.channels.getHidden(),
+                API.channels.hiddenSummary('live').catch(() => [])
+            ]);
             this.hiddenItems = new Set(items.map(i => `${i.item_type}:${i.source_id}:${i.item_id}`));
+            this.hiddenSummary = summary;
         } catch (err) {
             console.error('Error loading hidden items:', err);
         }
+    }
+
+    /**
+     * Sources in view whose channels are all hidden (Settings -> Content). Without a
+     * notice they would just look empty. Pure for tests.
+     */
+    static fullyHiddenSources(summary, sources, selectedSourceId = null) {
+        return (summary || [])
+            .filter(s => s.total > 0 && s.hidden >= s.total)
+            .filter(s => selectedSourceId == null || s.sourceId === selectedSourceId)
+            .map(s => ({ ...s, source: (sources || []).find(src => src.id === s.sourceId && src.enabled !== false) }))
+            .filter(s => s.source && ['xtream', 'm3u'].includes(s.source.type));
+    }
+
+    /** Notice at the top of the list for each fully hidden source, with a way to show it. */
+    renderHiddenSourcesNotice() {
+        if (this.showHiddenCheckbox?.checked) return;
+        const [, id] = (this.sourceSelect?.value || '').split(':');
+        const sources = ChannelList.fullyHiddenSources(this.hiddenSummary, this.sources, id ? Number(id) : null);
+        if (!sources.length) return;
+        const isAdmin = window.app?.currentUser?.role === 'admin';
+        const notice = document.createElement('div');
+        notice.className = 'hidden-source-notice';
+        notice.innerHTML = sources.map(s => `
+            <div class="hidden-source-row">
+                <span>${t('all_source_channels_hidden', { name: escapeHtml(s.source.name), count: s.total, n: s.total.toLocaleString(dateLocale()) })}</span>
+                ${isAdmin
+                    ? `<button class="btn btn-secondary btn-sm" data-show-source="${s.sourceId}">${t('show_them')}</button>`
+                    : `<span class="hint">${t('ask_admin_to_show_channels')}</span>`}
+            </div>`).join('');
+        notice.querySelectorAll('[data-show-source]').forEach(btn => btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+                await API.channels.showAll(Number(btn.dataset.showSource), 'channels');
+                await this.loadChannels();
+            } catch (err) {
+                btn.disabled = false;
+                console.error('Error showing channels:', err);
+            }
+        }));
+        this.container.prepend(notice);
     }
 
     /**
