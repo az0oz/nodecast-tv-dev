@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/img/logo-banner.png" alt="nodecast-tv" height="60" />
+  <img src="client/public/img/logo-banner.png" alt="nodecast-tv" height="60" />
 </p>
 
 # What is nodecast-tv?
@@ -27,12 +27,12 @@ nodecast-tv is a modern, web-based IPTV player featuring Live TV, EPG, Movies (V
 ## Screenshots
 
 <div align="center">
-  <img src="public/img/screenshots/screenshot-dashboard.png" width="45%" alt="Dashboard" />
-  <img src="public/img/screenshots/screenshot-1.png" width="45%" alt="Live TV" />
-  <img src="public/img/screenshots/screenshot-2.png" width="45%" alt="TV Guide" />
-  <img src="public/img/screenshots/screenshot-3.png" width="45%" alt="Movies" />
-  <img src="public/img/screenshots/screenshot-4.png" width="45%" alt="Series" />
-  <img src="public/img/screenshots/screenshot-settings.png" width="45%" alt="Settings" />
+  <img src="client/public/img/screenshots/screenshot-dashboard.png" width="45%" alt="Dashboard" />
+  <img src="client/public/img/screenshots/screenshot-1.png" width="45%" alt="Live TV" />
+  <img src="client/public/img/screenshots/screenshot-2.png" width="45%" alt="TV Guide" />
+  <img src="client/public/img/screenshots/screenshot-3.png" width="45%" alt="Movies" />
+  <img src="client/public/img/screenshots/screenshot-4.png" width="45%" alt="Series" />
+  <img src="client/public/img/screenshots/screenshot-settings.png" width="45%" alt="Settings" />
 </div>
 
 ## Getting Started
@@ -55,10 +55,12 @@ nodecast-tv is a modern, web-based IPTV player featuring Live TV, EPG, Movies (V
     npm install
     ```
 
-3.  Start the development server:
+3.  Start the server (builds the web client into `dist/`, then serves it):
     ```bash
-    npm run dev
+    npm start
     ```
+
+    For development, `npm run dev` serves `client/` through Vite instead (no build step; changes show on reload, and the server restarts on backend changes).
 
 4.  Open your browser at `http://localhost:3000`.
 
@@ -324,7 +326,7 @@ If you are using `acestream-docker-home` or similar tools, it is **recommended**
 ## Technology Stack
 
 - **Backend**: Node.js, Express
-- **Frontend**: Vanilla JavaScript (ES6+), CSS3
+- **Frontend**: Vanilla JavaScript ES modules, built with [Vite](https://vite.dev); CSS3
 - **Database**: SQLite (via better-sqlite3) for high-performance data storage
 - **Streaming**: HLS.js for stream playback
 - **Transcoding**: FFmpeg (integrated for hardware/software transcoding)
@@ -333,21 +335,27 @@ If you are using `acestream-docker-home` or similar tools, it is **recommended**
 
 ```
 nodecast-tv/
-├── public/              # Frontend assets
-│   ├── css/             # Stylesheets
-│   ├── js/              # Client-side logic
-│   │   ├── components/  # UI Components (ChannelList, EpgGuide, etc.)
-│   │   ├── pages/       # Page Controllers (Movies, Series, etc.)
-│   │   └── api.js       # API Client
-│   └── index.html       # Main entry point
-├── server/              # Backend server
-│   ├── routes/          # API Endpoints (proxy, transcode)
-│   ├── services/        # Playlist parsers, SyncService, etc.
-│   ├── db/              # Database Logic
-│   │   ├── index.js     # Legacy DB Wrapper
-│   │   └── sqlite.js    # SQLite Connection & Schema
-│   └── index.js         # Server Entry Point
-└── data/                # Persistent storage (content.db, playlists)
+├── client/                # Web client (built by Vite into dist/)
+│   ├── index.html         # App page
+│   ├── login.html         # Sign-in page
+│   ├── css/               # Stylesheets
+│   ├── public/            # Served as-is: icons, images, manifest, service worker
+│   └── src/
+│       ├── main.js        # Entry point
+│       ├── core/          # App shell, API client, icons
+│       ├── player/        # Playback: live player, Multiview tiles, captions, probing, sessions
+│       ├── components/    # UI parts: channel list, guide, search, cast, parental lock...
+│       ├── pages/         # Page controllers (Home, Live TV, Guide, Movies, Series, Settings, Watch)
+│       └── utils/         # Small shared helpers (HTML escaping, image URLs, timing)
+├── shared/                # Code used by both browser and server (channel/guide name matching)
+├── server/                # Backend server
+│   ├── routes/            # API endpoints (proxy, transcode, cast...)
+│   ├── services/          # Playlist parsers, sync, casting, etc.
+│   ├── db/                # Database logic (SQLite)
+│   ├── web.js             # Serves the web client (dist/, or Vite in dev)
+│   └── index.js           # Server entry point
+├── test/                  # node:test suites (test/helpers/client.js loads client modules)
+└── data/                  # Persistent storage (content.db, settings)
 ```
 
 ## Authentication and reverse proxies
