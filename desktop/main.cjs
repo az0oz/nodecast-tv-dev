@@ -44,10 +44,9 @@ function start() {
 
     app.whenReady().then(async () => {
         Menu.setApplicationMenu(null);
-        createWindow();
+        const loadingScreen = createWindow();
         try {
             serverUrl = await startServer(path.join(userData, 'data'));
-            await mainWindow.loadURL(serverUrl);
         } catch (err) {
             console.error('Server failed to start:', err);
             dialog.showErrorBox('nodecast-tv', `${desktopStrings().startFailed}\n\n${err.message}\n\n${logFile}`);
@@ -55,6 +54,10 @@ function start() {
             return;
         }
         createTray();
+        // A fresh install starts the server in well under a second: let the loading screen
+        // finish first, or opening the app cancels it mid-load (ERR_ABORTED).
+        await loadingScreen;
+        await openApp();
     });
 
     app.on('window-all-closed', () => { /* keep running in the tray */ });
@@ -164,7 +167,7 @@ function createWindow() {
     });
     if (state.maximized) mainWindow.maximize();
 
-    mainWindow.loadFile(path.join(__dirname, 'loading.html'));
+    const loadingScreen = mainWindow.loadFile(path.join(__dirname, 'loading.html')).catch(() => {});
     mainWindow.once('ready-to-show', () => mainWindow.show());
 
     // Links to other sites (TMDB, provider pages) open in the normal browser
@@ -198,6 +201,27 @@ function createWindow() {
         mainWindow.hide();
         notifyStillRunning();
     });
+    return loadingScreen;
+}
+
+/**
+ * Shows the interface. ERR_ABORTED only means another navigation took over (the start
+ * page sends a new install to the sign-up page), so it is not an error; real failures
+ * are retried before giving up.
+ */
+async function openApp(attempt = 1) {
+    try {
+        await mainWindow.loadURL(serverUrl);
+    } catch (err) {
+        if (err.code === 'ERR_ABORTED' || err.errno === -3) return;
+        console.warn(`[desktop] opening the interface failed (attempt ${attempt}):`, err.message);
+        if (attempt >= 3) {
+            dialog.showErrorBox('nodecast-tv', `${desktopStrings().startFailed}\n\n${err.message}`);
+            return;
+        }
+        await new Promise(r => setTimeout(r, 500));
+        await openApp(attempt + 1);
+    }
 }
 
 function showWindow() {
