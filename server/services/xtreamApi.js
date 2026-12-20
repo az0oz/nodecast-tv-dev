@@ -1,3 +1,4 @@
+const { fetchRepaired } = require('./streamRedirect');
 /**
  * Xtream Codes API v2 Client
  * Handles authentication and API calls to Xtream servers
@@ -34,7 +35,7 @@ class XtreamApi {
      */
     async request(action, params = {}) {
         const url = this.buildApiUrl(action, params);
-        const response = await fetch(url);
+        const response = await fetchRepaired(url);
         if (!response.ok) {
             throw new Error(`Xtream API error: ${response.status} ${response.statusText}`);
         }

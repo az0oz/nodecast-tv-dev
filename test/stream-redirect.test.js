@@ -48,6 +48,21 @@ test('healthy streams keep their URL and the host is not re-checked for a while'
     assert.equal(calls, 2); // cached as healthy
 });
 
+test('API and guide downloads follow repaired redirects and return the final response', async () => {
+    const seen = [];
+    const fetchImpl = async (url, opts) => {
+        seen.push(url);
+        assert.equal(opts.redirect, 'manual');
+        if (url.startsWith('http://falcon.example')) return reply(302, 'http://http://ue121.example/player_api.php?action=x');
+        return { status: 200, headers: new Headers(), body: null, json: async () => ({ ok: true }) };
+    };
+    const { fetchRepaired } = require('../server/services/streamRedirect');
+    const res = await fetchRepaired('http://falcon.example/player_api.php?action=x', {}, { fetchImpl });
+    assert.deepEqual(await res.json(), { ok: true });
+    assert.deepEqual(seen, ['http://falcon.example/player_api.php?action=x', 'http://ue121.example/player_api.php?action=x']);
+    await assert.rejects(fetchRepaired('http://loop.example/', {}, { fetchImpl: async () => reply(302, 'http://loop.example/') }), /Too many redirects/);
+});
+
 test('network errors fall back to the original URL; aborts propagate', async () => {
     clear();
     const url = 'http://down.example/1.ts';

@@ -62,6 +62,24 @@ async function resolveStreamUrl(url, { userAgent, headers = {}, signal, fetchImp
     return url;
 }
 
+/**
+ * fetch() that follows redirects itself and repairs malformed Location headers.
+ * Used for provider API and guide downloads (the response body is read normally).
+ */
+async function fetchRepaired(url, options = {}, { fetchImpl = fetch, maxHops = 5 } = {}) {
+    let current = url;
+    for (let hop = 0; hop <= maxHops; hop++) {
+        const response = await fetchImpl(current, { ...options, redirect: 'manual' });
+        const location = response.headers.get('location');
+        if (response.status < 300 || response.status >= 400 || !location) return response;
+        await response.body?.cancel().catch(() => {});
+        const next = repairLocation(location, current).url;
+        validateHttpUrl(next);
+        current = next;
+    }
+    throw new Error('Too many redirects');
+}
+
 function clear() { healthyHosts.clear(); }
 
-module.exports = { repairLocation, resolveStreamUrl, clear };
+module.exports = { repairLocation, resolveStreamUrl, fetchRepaired, clear };

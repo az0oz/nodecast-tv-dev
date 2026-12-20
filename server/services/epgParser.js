@@ -5,6 +5,7 @@ const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { StringDecoder } = require('node:string_decoder');
 const { parseXmltvDate } = require('./xmltvDate');
+const { fetchRepaired } = require('./streamRedirect');
 
 async function* parseStreaming(input, batchSize = 1000) {
     if (!Number.isInteger(batchSize) || batchSize < 1) throw new Error('Invalid EPG batch size');
@@ -111,7 +112,7 @@ async function parse(input) {
 }
 
 async function* fetchAndParseStreaming(url, batchSize = 1000) {
-    const response = await fetch(url);
+    const response = await fetchRepaired(url);
     if (!response.ok) {
         await response.body?.cancel();
         throw new Error(`Failed to fetch EPG: ${response.status} ${response.statusText}`);
