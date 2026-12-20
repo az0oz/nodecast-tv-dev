@@ -586,6 +586,20 @@ export class LivePlayer {
     }
 
     /**
+     * Shows the channel's name right away, before its stream has loaded (channel up/down,
+     * clicks), so switching never looks like nothing happened. The guide info follows
+     * once playback starts.
+     */
+    announceChannel(channel) {
+        if (!channel) return;
+        this.updateNowPlaying(channel);
+        clearTimeout(this.overlayTimer);
+        this.nowPlaying.classList.remove('hidden');
+        this.overlayTimer = setTimeout(() => this.nowPlaying.classList.add('hidden'), this.settings.overlayDuration * 1000);
+        window.dispatchEvent(new CustomEvent('channelChanged', { detail: channel })); // top bar title
+    }
+
+    /**
      * Hide the now playing overlay
      */
     hideNowPlayingOverlay() {
@@ -634,6 +648,7 @@ export class LivePlayer {
 
             // Stop current playback
             this.stop();
+            this.announceChannel(channel); // stop() hid the overlay: name the new channel now
             const playbackGeneration = this.playbackGeneration;
             if (channel?.zapBeforeStreaming) {
                 const controller = this.zapController = new AbortController();

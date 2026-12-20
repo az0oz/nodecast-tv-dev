@@ -36,7 +36,7 @@ function playerFixture(name, settings, probe, navigator = { userAgent: 'Mozilla/
         playHls(url) { this.video.src = url; },
         stop() { this.playbackGeneration = (this.playbackGeneration || 0) + 1; this.video.src = ''; },
         updateTranscodeStatus() {}, updateQualityBadge() {}, updateNowPlaying() {},
-        showNowPlayingOverlay() {}, fetchEpgData() {}, setVolumeFromStorage() {}, showLoading() {},
+        showNowPlayingOverlay() {}, announceChannel() {}, fetchEpgData() {}, setVolumeFromStorage() {}, showLoading() {},
         showError(message) { throw new Error(message); }
     });
     player.start = url => name === 'LivePlayer' ? player.play({ id: url }, url) : player.loadVideo(url);

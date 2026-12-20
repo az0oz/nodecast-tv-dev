@@ -1145,6 +1145,9 @@ export class ChannelList {
             }
         }
 
+        // Name the channel before fetching its stream link
+        window.app?.player?.announceChannel?.(channel);
+
         // Get stream URL
         let streamUrl;
         if (channel.sourceType === 'xtream') {
