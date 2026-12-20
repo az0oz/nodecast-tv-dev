@@ -115,14 +115,59 @@ class SourceManager {
             this.renderSourceList(this.xtreamList, sources.filter(s => s.type === 'xtream'), 'xtream');
             this.renderSourceList(this.m3uList, sources.filter(s => s.type === 'm3u'), 'm3u');
             this.renderSourceList(this.epgList, sources.filter(s => s.type === 'epg'), 'epg');
+            this.loadHealth();
         } catch (err) {
             console.error('Error loading sources:', err);
         }
     }
 
     /**
+     * Plain-language health line for a source. Pure for tests.
+     */
+    static healthText(h, now = Date.now()) {
+        const parts = [];
+        if (h.notes?.length) parts.push(...h.notes);
+        else if (h.status === 'ok') parts.push('Online');
+        if (h.latencyMs != null) parts.push(`${h.latencyMs} ms`);
+        if (h.maxConnections) parts.push(`${h.activeConnections ?? 0}/${h.maxConnections} connections`);
+        if (h.expiresAt && h.daysLeft >= 7) parts.push(`expires ${new Date(h.expiresAt).toLocaleDateString()}`);
+        const c = h.counts || {};
+        if (c.live || c.movie || c.series) parts.push(`${c.live || 0} channels · ${c.movie || 0} movies · ${c.series || 0} series`);
+        if (h.lastSync?.at) {
+            const mins = Math.round((now - h.lastSync.at) / 60000);
+            parts.push(mins < 60 ? `synced ${mins} min ago` : mins < 2880 ? `synced ${Math.round(mins / 60)} h ago` : `synced ${Math.round(mins / 1440)} days ago`);
+        }
+        return parts.join(' · ');
+    }
+
+    /**
+     * Fetch health for all sources and show a status line under each (admins only).
+     */
+    async loadHealth() {
+        let health;
+        try {
+            health = await API.request('GET', '/sources/health');
+        } catch {
+            return; // not admin or offline: leave the list as is
+        }
+        for (const h of health) {
+            const item = document.querySelector(`.source-item[data-id="${h.id}"] .source-info`);
+            if (!item) continue;
+            item.querySelector('.source-health')?.remove();
+            const line = document.createElement('div');
+            line.className = `source-health health-${h.status}`;
+            line.textContent = SourceManager.healthText(h);
+            item.appendChild(line);
+        }
+    }
+
+    /**
      * Render source list
      */
+    static esc(t) {
+        return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     renderSourceList(container, sources, type) {
         if (sources.length === 0) {
             container.innerHTML = `<p class="hint">No ${type.toUpperCase()} sources configured</p>`;
@@ -135,8 +180,8 @@ class SourceManager {
       <div class="source-item ${source.enabled ? '' : 'disabled'}" data-id="${source.id}">
         <span class="source-icon">${icons[type]}</span>
         <div class="source-info">
-          <div class="source-name">${source.name}</div>
-          <div class="source-url">${source.url}</div>
+          <div class="source-name">${SourceManager.esc(source.name)}</div>
+          <div class="source-url">${SourceManager.esc(source.url)}</div>
         </div>
         <div class="source-actions">
           <button class="btn btn-sm btn-secondary" data-action="refresh" title="Refresh Data">${Icons.refresh}</button>
@@ -1348,4 +1393,5 @@ class SourceManager {
 }
 
 // Export
-window.SourceManager = SourceManager;
+if (typeof window !== 'undefined') window.SourceManager = SourceManager;
+if (typeof module !== 'undefined') module.exports = SourceManager;

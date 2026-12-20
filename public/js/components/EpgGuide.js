@@ -907,12 +907,22 @@ class EpgGuide {
     `;
 
         const label = { replay: 'Replay', startover: 'Watch from start' }[mode];
+        const canRemind = channel && typeof Reminders !== 'undefined' && start.getTime() > Date.now();
+        const remindLabel = () => Reminders.has(channel.id, start.getTime()) ? 'Reminder set ✓' : 'Remind me';
         footer.innerHTML = (label ? `<button class="btn btn-primary" id="modal-catchup">${label}</button>` : '')
+            + (canRemind ? `<button class="btn btn-primary" id="modal-remind">${remindLabel()}</button>` : '')
             + '<button class="btn btn-secondary" id="modal-close">Close</button>';
 
         modal.classList.add('active');
         document.getElementById('modal-close').onclick = () => modal.classList.remove('active');
         modal.querySelector('.modal-close').onclick = () => modal.classList.remove('active');
+        const remindBtn = document.getElementById('modal-remind');
+        if (remindBtn) {
+            remindBtn.onclick = () => {
+                Reminders.toggle({ channelId: channel.id, channelName: channel.name, title: data.title, start: start.getTime() });
+                remindBtn.textContent = remindLabel();
+            };
+        }
         const catchupBtn = document.getElementById('modal-catchup');
         if (catchupBtn) {
             catchupBtn.onclick = async () => {

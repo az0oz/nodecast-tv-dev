@@ -39,6 +39,18 @@ router.get('/status', async (req, res) => {
     }
 });
 
+// Health of every source (admins only: shows account expiry and connections)
+router.get('/health', async (req, res) => {
+    if (req.user?.role !== 'admin') return res.status(403).json({ error: 'Admin only' });
+    try {
+        const { checkAll } = require('../services/sourceHealth');
+        res.json(await checkAll(await sources.getAll()));
+    } catch (err) {
+        console.error('Error checking source health:', err);
+        res.status(500).json({ error: 'Failed to check sources' });
+    }
+});
+
 // Get sources by type
 router.get('/type/:type', async (req, res) => {
     try {

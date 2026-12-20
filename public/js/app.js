@@ -34,7 +34,9 @@ class App {
     async init() {
         // Check authentication first
         if (!await this.checkAuth()) return;
-        Appearance.init();
+        const appearanceReady = Appearance.init();
+        Parental.install(this, appearanceReady);
+        Reminders.start();
         MiniPlayer.init(this);
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 

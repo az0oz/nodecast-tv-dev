@@ -8,7 +8,7 @@ const { USER_SETTING_KEYS, getUserDefaults, validateUserSettings } = require('..
 // Global settings, then the user's own preferences on top.
 // Older installs kept playback prefs globally; those act as the user's defaults.
 async function getMergedSettings(userId, role) {
-    const { tmdbApiKey, ...global } = await settings.get();
+    const { tmdbApiKey, parentalPinHash, ...global } = await settings.get(); // eslint-disable-line no-unused-vars
     const merged = { ...getUserDefaults(), ...global, ...userSettings.get(userId) };
     merged.tmdbConfigured = !!(process.env.TMDB_API_KEY || tmdbApiKey);
     if (role === 'admin') merged.tmdbApiKey = tmdbApiKey || ''; // secret: admins only
@@ -68,7 +68,8 @@ router.get('/', async (req, res) => {
  */
 router.put('/', async (req, res) => {
     try {
-        const { tmdbConfigured, ...updates } = req.body || {}; // derived flag, never stored
+        // tmdbConfigured is derived; the PIN hash only changes through /api/parental
+        const { tmdbConfigured, parentalPinHash, ...updates } = req.body || {}; // eslint-disable-line no-unused-vars
         const split = splitUpdates(updates);
         const { values, errors } = validateUserSettings(split.user);
         if (errors.length) return res.status(400).json({ error: errors.join('; ') });

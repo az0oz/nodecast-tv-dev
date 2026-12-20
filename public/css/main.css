@@ -5186,3 +5186,29 @@ body.mini-live #video-container:focus-within .mini-player-bar { opacity: 1; }
   .mv-grid[data-layout="2"], .mv-grid[data-layout="4"] { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-rows: minmax(180px, 1fr); }
   .mv-hint { margin-left: 0; }
 }
+
+/* Source health */
+.source-health { margin-top: 2px; font-size: 0.78rem; color: var(--color-text-secondary); }
+.source-health::before { content: '●'; margin-right: 6px; }
+.source-health.health-ok::before { color: #22c55e; }
+.source-health.health-warn::before { color: #f59e0b; }
+.source-health.health-error { color: #fca5a5; }
+.source-health.health-error::before { color: #ef4444; }
+
+/* Reminders */
+.reminder-toast {
+  position: fixed;
+  top: calc(var(--space-md) + 64px);
+  right: var(--space-md);
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  max-width: min(460px, calc(100vw - 2 * var(--space-md)));
+  padding: var(--space-sm) var(--space-md);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+.reminder-text { flex: 1; font-size: 0.9rem; }
