@@ -7,6 +7,7 @@ import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
 import { VodDuration } from '../player/VodDuration.js';
 import { t } from '../core/i18n.js';
+import { episodeName, episodeShort } from '../utils/episodes.js';
 
 export class SeriesPage {
     constructor(app) {
@@ -306,7 +307,7 @@ export class SeriesPage {
                     <div class="series-play-overlay">
                         <span class="play-icon">${Icons.play}</span>
                     </div>
-                    <button class="favorite-btn ${isFav ? 'active' : ''}" title="${isFav ? 'Remove from Favorites' : 'Add to Favorites'}">
+                    <button class="favorite-btn ${isFav ? 'active' : ''}" title="${isFav ? t('remove_from_favorites') : t('add_to_favorites')}">
                         <span class="fav-icon">${isFav ? Icons.favorite : Icons.favoriteOutline}</span>
                     </button>
                 </div>
@@ -389,8 +390,8 @@ export class SeriesPage {
                     <div class="episode-list">
                         ${episodes.map(ep => `
                             <div class="episode-item" data-episode-id="${ep.id}" data-source-id="${series.sourceId}" data-container="${ep.container_extension || 'mp4'}">
-                                <span class="episode-number">E${ep.episode_num}</span>
-                                <span class="episode-title">${ep.title || `Episode ${ep.episode_num}`}</span>
+                                <span class="episode-number">${episodeShort(ep.episode_num)}</span>
+                                <span class="episode-title">${ep.title || episodeName(ep.episode_num)}</span>
                                 <span class="episode-duration">${ep.duration || ''}</span>
                             </div>
                         `).join('')}
@@ -445,13 +446,13 @@ export class SeriesPage {
             if (result && result.url) {
                 // Play in dedicated Watch page
                 if (this.app.pages.watch) {
-                    const episodeTitle = episodeEl.querySelector('.episode-title')?.textContent || `Episode ${episodeNum}`;
+                    const episodeTitle = episodeEl.querySelector('.episode-title')?.textContent || episodeName(episodeNum);
 
                     this.app.pages.watch.play({
                         type: 'series',
                         id: episodeId,
                         title: this.currentSeries?.name || 'Series',
-                        subtitle: `S${seasonNum} E${episodeNum} - ${episodeTitle}`,
+                        subtitle: `S${seasonNum} E${episodeNum} - ${episodeTitle}`, // saved in English, shown via localizeSubtitle
                         poster: this.currentSeries?.cover,
                         description: this.currentSeries?.plot || '',
                         year: this.currentSeries?.year,

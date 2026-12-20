@@ -43,6 +43,9 @@ export const isRtl = () => RTL.has(i18next.language);
 /** Locale for Intl/toLocale* calls: Arabic text with Western digits (123), as most Gulf apps show. */
 export const dateLocale = () => (i18next.language === 'ar' ? 'ar-u-nu-latn' : undefined);
 
+/** "11 minutes ago" / "قبل 11 دقيقة" — value is negative for the past. */
+export const timeAgo = (value, unit) => new Intl.RelativeTimeFormat(dateLocale() || 'en', { numeric: 'auto' }).format(value, unit);
+
 /** Set <html lang dir> and fill every data-i18n element under root. */
 export function translatePage(root = document) {
     const html = document.documentElement;

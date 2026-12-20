@@ -3,7 +3,7 @@
  */
 
 import { API } from '../core/api.js';
-import { dateLocale, t } from '../core/i18n.js';
+import { dateLocale, t, timeAgo } from '../core/i18n.js';
 
 export class SettingsPage {
     constructor(app) {
@@ -646,9 +646,9 @@ export class SettingsPage {
                 if (diffMins < 1) {
                     text = t('just_now');
                 } else if (diffMins < 60) {
-                    text = `${diffMins} minute${diffMins === 1 ? '' : 's'} ago`;
+                    text = timeAgo(-diffMins, 'minute');
                 } else if (diffHours < 24) {
-                    text = `${diffHours} hour${diffHours === 1 ? '' : 's'} ago`;
+                    text = timeAgo(-diffHours, 'hour');
                 } else {
                     // Use absolute time for older refreshes
                     text = lastRefreshTime.toLocaleString(dateLocale());

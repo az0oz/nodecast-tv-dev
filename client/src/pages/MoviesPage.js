@@ -296,7 +296,7 @@ export class MoviesPage {
                     <div class="movie-play-overlay">
                         <span class="play-icon">${Icons.play}</span>
                     </div>
-                    <button class="favorite-btn ${isFav ? 'active' : ''}" title="${isFav ? 'Remove from Favorites' : 'Add to Favorites'}">
+                    <button class="favorite-btn ${isFav ? 'active' : ''}" title="${isFav ? t('remove_from_favorites') : t('add_to_favorites')}">
                         <span class="fav-icon">${isFav ? Icons.favorite : Icons.favoriteOutline}</span>
                     </button>
                 </div>

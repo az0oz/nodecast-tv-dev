@@ -13,6 +13,7 @@ import { PlayerCore } from '../player/PlayerCore.js';
 import { PlayerFullscreen } from '../player/PlayerFullscreen.js';
 import { VodDuration } from '../player/VodDuration.js';
 import { t } from '../core/i18n.js';
+import { episodeCode, episodeName, episodeShort, localizeSubtitle } from '../utils/episodes.js';
 
 export class WatchPage {
     constructor(app) {
@@ -281,7 +282,7 @@ export class WatchPage {
 
         // Update title bar
         this.titleEl.textContent = content.title || '';
-        this.subtitleEl.textContent = content.subtitle || '';
+        this.subtitleEl.textContent = localizeSubtitle(content.subtitle) || '';
 
         // Load video
         const loading = this.loadVideo(streamUrl);
@@ -1247,8 +1248,8 @@ export class WatchPage {
                                      data-season="${seasonNum}"
                                      data-episode="${ep.episode_num}"
                                      data-container="${ep.container_extension || 'mp4'}">
-                                    <span class="watch-episode-num">E${ep.episode_num}</span>
-                                    <span class="watch-episode-title">${ep.title || `Episode ${ep.episode_num}`}</span>
+                                    <span class="watch-episode-num">${episodeShort(ep.episode_num)}</span>
+                                    <span class="watch-episode-title">${ep.title || episodeName(ep.episode_num)}</span>
                                     <span class="watch-episode-duration">${ep.duration || ''}</span>
                                 </div>
                             `;
@@ -1282,13 +1283,13 @@ export class WatchPage {
             const result = await API.proxy.xtream.getStreamUrl(this.content.sourceId, episodeId, 'series', container);
 
             if (result?.url) {
-                const episodeTitle = episodeEl.querySelector('.watch-episode-title')?.textContent || `Episode ${episodeNum}`;
+                const episodeTitle = episodeEl.querySelector('.watch-episode-title')?.textContent || episodeName(episodeNum);
 
                 this.play({
                     type: 'series',
                     id: episodeId,
                     title: this.content.title,
-                    subtitle: `S${seasonNum} E${episodeNum} - ${episodeTitle}`,
+                    subtitle: `S${seasonNum} E${episodeNum} - ${episodeTitle}`, // saved in English, shown via localizeSubtitle
                     poster: this.content.poster,
                     description: this.content.description,
                     year: this.content.year,
@@ -1345,7 +1346,7 @@ export class WatchPage {
     showNextEpisodePanel(nextEp) {
         if (!this.nextEpisodePanel) return;
 
-        this.nextEpisodeTitle.textContent = `S${nextEp.seasonNum} E${nextEp.episode_num} - ${nextEp.title || `Episode ${nextEp.episode_num}`}`;
+        this.nextEpisodeTitle.textContent = `${episodeCode(nextEp.seasonNum, nextEp.episode_num)} - ${nextEp.title || episodeName(nextEp.episode_num)}`;
         this.nextEpisodePanel.classList.remove('hidden');
         this.nextEpisodePanel.nextEpisodeData = nextEp;
 
@@ -1380,7 +1381,7 @@ export class WatchPage {
                     type: 'series',
                     id: nextEp.id,
                     title: this.content.title,
-                    subtitle: `S${nextEp.seasonNum} E${nextEp.episode_num} - ${nextEp.title || `Episode ${nextEp.episode_num}`}`,
+                    subtitle: `S${nextEp.seasonNum} E${nextEp.episode_num} - ${nextEp.title || `Episode ${nextEp.episode_num}`}`, // saved in English
                     poster: this.content.poster,
                     description: this.content.description,
                     year: this.content.year,

@@ -111,7 +111,7 @@ export const CastControl = {
                 ? `<div class="cast-devices">${devices.map(d => `
                     <button class="cast-device${CastControl.active?.deviceId === d.id ? ' current' : ''}" data-id="${escapeHtml(d.id)}" data-name="${escapeHtml(d.name)}">
                         <span class="cast-device-name">${escapeHtml(d.name)}</span>
-                        <span class="cast-device-type">${d.type === 'chromecast' ? 'Chromecast / Google TV' : 'Smart TV (DLNA)'}${CastControl.active?.deviceId === d.id ? ' · casting now' : ''}</span>
+                        <span class="cast-device-type">${d.type === 'chromecast' ? 'Chromecast / Google TV' : t('smart_tv_dlna')}${CastControl.active?.deviceId === d.id ? ` · ${t('casting_now')}` : ''}</span>
                     </button>`).join('')}</div>`
                 : '<p class="hint">' + t('looking_for_tvs_on_your_network_make_sure_the') + ' <code>' + t('network_mode_host') + '</code>.</p>');
             body.querySelectorAll('.cast-device').forEach(el => el.addEventListener('click', async () => {
@@ -283,7 +283,7 @@ export const CastControl = {
                     <div class="cast-screen-icon">${CastControl.icon('cast')}</div>
                     <div class="cast-screen-device">${t('playing_on')} <b>${escapeHtml(a.name)}</b></div>
                     <div class="cast-screen-title">${escapeHtml(a.media.title || '')}</div>
-                    <div class="cast-screen-state${a.status?.failed ? ' failed' : ''}">${escapeHtml(a.status?.text || 'Starting on TV…')}</div>
+                    <div class="cast-screen-state${a.status?.failed ? ' failed' : ''}">${escapeHtml(a.status?.text || t('starting_on_tv'))}</div>
                     ${CastControl.controlsHtml(a)}
                     ${a.kind === 'live' ? '<p class="cast-screen-hint">' + t('pick_another_channel_to_switch_the_tv_to_it') + '</p>' : ''}`;
                 screen.addEventListener('click', e => e.stopPropagation());
@@ -310,7 +310,7 @@ export const CastControl = {
         const playing = a.status?.playing !== false;
         bar.innerHTML = `
             <span class="cast-bar-icon">${CastControl.icon('cast')}</span>
-            <span class="cast-bar-text"><b>${escapeHtml(a.media.title || '')}</b> · ${escapeHtml(a.name)} · <span class="cast-bar-state">${escapeHtml(a.status?.text || 'Starting on TV…')}</span></span>
+            <span class="cast-bar-text"><b>${escapeHtml(a.media.title || '')}</b> · ${escapeHtml(a.name)} · <span class="cast-bar-state">${escapeHtml(a.status?.text || t('starting_on_tv'))}</span></span>
             <button class="watch-btn" data-cast="${playing ? 'pause' : 'resume'}" title="${playing ? t('pause') : t('play')}">${CastControl.icon(playing ? 'pause' : 'play')}</button>
             <button class="watch-btn" data-cast="stop" title="${t('stop_casting')}">${CastControl.icon('stop')}</button>`;
         bar.classList.remove('hidden');

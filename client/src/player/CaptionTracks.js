@@ -118,7 +118,7 @@ export class CaptionTracks {
         for (const subtitle of this.probe.subtitles) {
             const element = document.createElement('track');
             element.kind = 'subtitles';
-            element.label = subtitle.title || subtitle.language || 'Subtitles';
+            element.label = subtitle.title || subtitle.language || t('subtitles');
             element.srclang = subtitle.language || '';
             element.src = `/api/subtitle?url=${encodeURIComponent(this.probe.url)}&index=${subtitle.index}`;
             element.addEventListener('load', () => {
@@ -201,7 +201,7 @@ export class CaptionTracks {
         if (this.hlsTracks.has(key)) return;
         const element = document.createElement('track');
         element.kind = subtitle ? 'subtitles' : 'captions';
-        element.label = label || 'Captions';
+        element.label = label || t('captions');
         element.srclang = language || '';
         element.src = URL.createObjectURL(new Blob(['WEBVTT\n\n'], { type: 'text/vtt' }));
         const entry = { element, subtitle, pending: [] };
@@ -258,10 +258,10 @@ export class CaptionTracks {
         if (hls?.subtitleTracks?.length) {
             hls.subtitleTracks.forEach((track, index) => {
                 const suffix = [];
-                if (track.forced) suffix.push('Forced');
+                if (track.forced) suffix.push(t('forced'));
                 const characteristics = track.attrs?.CHARACTERISTICS || '';
                 if (characteristics.includes('public.accessibility.describes-music-and-sound')) suffix.push('SDH');
-                const name = track.name || track.lang || `Track ${index + 1}`;
+                const name = track.name || track.lang || t('track_n', { n: index + 1 });
                 choices.push({ label: suffix.length ? `${name} (${suffix.join(', ')})` : name,
                     active: hls.subtitleDisplay !== false && hls.subtitleTrack === index,
                     select: () => {
@@ -282,7 +282,7 @@ export class CaptionTracks {
             if (hlsSubtitles.has(track)) continue;
             // Ignore tracks left over from earlier sources; retain current DOM/native tracks.
             if (this.retired.has(track) && !track.cues?.length && !elements.has(track)) continue;
-            choices.push({ label: track.label || track.language || `Track ${choices.length + 1}`,
+            choices.push({ label: track.label || track.language || t('track_n', { n: choices.length + 1 }),
                 active: track.mode === 'showing', select: () => {
                     if (this.generation !== generation) return;
                     this.off();

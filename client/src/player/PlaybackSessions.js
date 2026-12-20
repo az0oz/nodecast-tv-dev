@@ -1,3 +1,5 @@
+import { t } from '../core/i18n.js';
+
 const cancelled = () => Object.assign(new Error('Playback was superseded'), { name: 'AbortError' });
 export class PlaybackSessions {
     constructor(isLive) {
@@ -24,7 +26,7 @@ export class PlaybackSessions {
             if (session.sessionId) fetch(`/api/transcode/${session.sessionId}`, { method: 'DELETE', keepalive: true }).catch(() => {});
             throw cancelled();
         }
-        if (!response.ok) throw new Error(session.error || 'Unable to start playback');
+        if (!response.ok) throw new Error(session.error || t('unable_to_start_playback'));
         this.timer ||= setInterval(() => {
             if (this.leaseId) fetch('/api/transcode/lease/heartbeat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },

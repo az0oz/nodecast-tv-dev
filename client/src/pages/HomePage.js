@@ -5,6 +5,7 @@
 
 import { API } from '../core/api.js';
 import { t } from '../core/i18n.js';
+import { localizeSubtitle } from '../utils/episodes.js';
 
 export class HomePage {
     constructor(app) {
@@ -163,8 +164,12 @@ export class HomePage {
             // Update arrow visibility based on scroll position
             const updateArrows = () => {
                 const { scrollLeft, scrollWidth, clientWidth } = scrollContainer;
-                leftBtn.classList.toggle('hidden', scrollLeft <= 0);
-                rightBtn.classList.toggle('hidden', scrollLeft + clientWidth >= scrollWidth - 5);
+                const max = scrollWidth - clientWidth;
+                const rtl = getComputedStyle(scrollContainer).direction === 'rtl';
+                // distance scrolled from the left edge, in both directions
+                const fromLeft = rtl ? max + scrollLeft : scrollLeft;
+                leftBtn.classList.toggle('hidden', fromLeft <= 5);
+                rightBtn.classList.toggle('hidden', fromLeft >= max - 5);
             };
 
             // Store reference for later updates
@@ -278,7 +283,7 @@ export class HomePage {
     createChannelTile(channel) {
         const logo = channel.tvgLogo || '/img/placeholder.png';
         const logoUrl = logo.startsWith('http') ? `/api/proxy/image?url=${encodeURIComponent(logo)}` : logo;
-        const name = channel.name || 'Unknown';
+        const name = channel.name || t('unknown');
 
         return `
             <div class="channel-tile" data-channel-id="${channel.id}" data-source-id="${channel.sourceId}">
@@ -452,7 +457,7 @@ export class HomePage {
                 </div>
                 <div class="card-info">
                     <div class="card-title" title="${item.name || data.title}">${item.name || data.title || t('unknown_title')}</div>
-                    <div class="card-subtitle">${data.subtitle || (type === 'movie' ? t('movie') : t('series_one'))}</div>
+                    <div class="card-subtitle">${localizeSubtitle(data.subtitle) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
                 </div>
             </div>
         `;
@@ -474,7 +479,7 @@ export class HomePage {
                 </div>
                 <div class="card-info">
                     <div class="card-title" title="${item.name || (data && data.title)}">${item.name || (data && data.title) || t('unknown_title')}</div>
-                    <div class="card-subtitle">${(data && data.subtitle) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
+                    <div class="card-subtitle">${localizeSubtitle(data && data.subtitle) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
                 </div>
             </div>
         `;

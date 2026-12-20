@@ -92,7 +92,8 @@ export class EpgGuide {
         document.addEventListener('mousemove', (e) => {
             if (!isResizing) return;
 
-            const diff = e.clientX - startX;
+            // dragging away from the channel column widens it (leftward in Arabic)
+            const diff = (e.clientX - startX) * (document.documentElement.dir === 'rtl' ? -1 : 1);
             const newWidth = Math.max(150, Math.min(500, startWidth + diff)); // Min 150px, Max 500px
 
             document.documentElement.style.setProperty('--epg-sidebar-width', `${newWidth}px`);
@@ -605,7 +606,7 @@ export class EpgGuide {
 
         row.innerHTML = `
           <div class="epg-channel-info">
-            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}">
+            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}">
               ${isFavorite ? Icons.favorite : Icons.favoriteOutline}
             </button>
             <img class="epg-channel-logo" src="${logo}" 
@@ -876,7 +877,7 @@ export class EpgGuide {
 
         const indicator = document.createElement('div');
         indicator.className = 'epg-now-line';
-        indicator.style.left = `${leftPos}px`;
+        indicator.style.insetInlineStart = `${leftPos}px`; // right edge in Arabic
         spacer.appendChild(indicator);
     }
 

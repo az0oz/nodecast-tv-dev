@@ -4,8 +4,8 @@
 import { App } from './core/App.js';
 import { translatePage } from './core/i18n.js';
 // Arabic font, used only when the page is in Arabic
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
 
 // Static page text and direction (dir="rtl" for Arabic) before any page renders
 translatePage();

@@ -31,10 +31,10 @@ export class TilePlayer {
         const code = data?.response?.code;
         const url = String(data?.frag?.url || data?.context?.url || data?.url || '');
         if (url.includes('/api/transcode/')) {
-            return data?.fatal ? 'Stream interrupted - press Play to retry' : '';
+            return data?.fatal ? t('stream_interrupted_retry') : '';
         }
         if ([401, 403, 404, 406, 429, 458, 509].includes(code)) {
-            return `Provider refused (${code}) - connection limit reached?`;
+            return t('provider_refused', { code });
         }
         return data?.fatal ? (code ? t('stream_error_code', { code }) : t('stream_error')) : '';
     }
@@ -60,7 +60,7 @@ export class TilePlayer {
      */
     static refusal(info) {
         const code = String(info?.error || '').match(/\b(401|403|404|406|429|458|509)\b/)?.[1];
-        return code ? `Provider refused (${code}) - connection limit reached?` : null;
+        return code ? t('provider_refused', { code }) : null;
     }
 
     static statusFor(plan) {
@@ -94,7 +94,7 @@ export class TilePlayer {
 
         let info = null;
         if (settings.autoTranscode !== false && this.probe) {
-            this.hooks.onStatus?.('probing', 'Checking stream…');
+            this.hooks.onStatus?.('probing', t('checking_stream'));
             try {
                 info = await this.probe.read(url, { program: channel.program });
             } catch (err) {

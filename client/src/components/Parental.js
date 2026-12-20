@@ -101,7 +101,7 @@ export const Parental = {
                     <span class="setting-hint" id="parental-status">${t('value_4_8_digits', { value: Parental.state.enabled ? t('on') : t('off') })}</span>
                 </div>
                 <div class="setting-actions">
-                    <input class="setting-control setting-control-narrow" type="password" inputmode="numeric" id="parental-new-pin" maxlength="8" autocomplete="off" placeholder="${Parental.state.enabled ? 'Change PIN' : 'Set PIN'}">
+                    <input class="setting-control setting-control-narrow" type="password" inputmode="numeric" id="parental-new-pin" maxlength="8" autocomplete="off" placeholder="${Parental.state.enabled ? t('change_pin') : t('set_pin')}">
                     <button class="btn btn-secondary setting-btn" id="parental-save-pin">${t('save')}</button>
                     <button class="btn btn-secondary setting-btn" id="parental-disable"${Parental.state.enabled ? '' : ' hidden'}>${t('turn_off')}</button>
                 </div>

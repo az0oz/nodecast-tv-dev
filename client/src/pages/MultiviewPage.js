@@ -11,6 +11,7 @@ import { PlayerCore } from '../player/PlayerCore.js';
 import { TilePlayer } from '../player/TilePlayer.js';
 import { escapeHtml } from '../utils/html.js';
 import { t } from '../core/i18n.js';
+import {  } from '../utils/episodes.js';
 
 export class MultiviewPage {
     static LAYOUTS = [2, 4];
@@ -76,7 +77,7 @@ export class MultiviewPage {
         if (used.length < limit.maxConnections) return null;
         const where = used.map(t => tiles.indexOf(t) + 1).join(', ');
         const n = limit.maxConnections;
-        return `${limit.name} allows ${n} stream${n === 1 ? '' : 's'} at a time (in use by tile ${where}). Pick a channel from another source.`;
+        return t('stream_limit_message', { name: limit.name, count: n, tiles: where });
     }
 
     ensureDom() {
@@ -88,7 +89,7 @@ export class MultiviewPage {
             <div class="mv-toolbar">
                 <h2>${t('multiview')}</h2>
                 <div class="mv-segment" role="group" aria-label="${t('layout')}">
-                    ${MultiviewPage.LAYOUTS.map(n => `<button class="btn btn-ghost" data-layout="${n}">${n} screens</button>`).join('')}
+                    ${MultiviewPage.LAYOUTS.map(n => `<button class="btn btn-ghost" data-layout="${n}">${t('n_screens', { count: n })}</button>`).join('')}
                 </div>
                 <div class="mv-segment" role="group" aria-label="${t('audio')}">
                     <span class="mv-segment-label">${t('audio')}</span>
@@ -347,7 +348,7 @@ export class MultiviewPage {
         const modal = document.getElementById('modal');
         document.getElementById('modal-title').textContent = t('add_channel_2');
         const body = document.getElementById('modal-body');
-        body.innerHTML = '<input class="form-input mv-search" type="search" placeholder="Search channels…" autocomplete="off"><div class="mv-results"></div>';
+        body.innerHTML = '<input class="form-input mv-search" type="search" placeholder="' + t('search_channels') + '" autocomplete="off"><div class="mv-results"></div>';
         document.getElementById('modal-footer').innerHTML = '<button class="btn btn-secondary" id="modal-close">' + t('close') + '</button>';
         modal.classList.add('active');
         const close = () => modal.classList.remove('active');

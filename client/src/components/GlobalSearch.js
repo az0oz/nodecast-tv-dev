@@ -115,7 +115,7 @@ export class GlobalSearch {
 
     render(data) {
         const groups = [
-            ['Live now & upcoming', 'program', (data.programs || []).filter(p => p.channel)],
+            [t('live_now_and_upcoming'), 'program', (data.programs || []).filter(p => p.channel)],
             [t('channels'), 'channel', data.channels || []],
             [t('movies'), 'movie', data.movies || []],
             [t('series'), 'series', data.series || []]

@@ -820,10 +820,10 @@ export class LivePlayer {
             if (isRawTs && !this.settings.forceRemux) {
                 console.warn('[Player] Raw MPEG-TS stream detected. Browsers cannot play .ts files directly.');
                 this.showError(
-                    'This stream uses raw MPEG-TS format (.ts) which browsers cannot play directly.<br><br>' +
+                    t('raw_ts_unsupported') + '<br><br>' +
                     '<strong>' + t('to_fix_this') + '</strong><br>' +
-                    '1. Enable <strong>' + t('force_remux_2') + '</strong> ' + t('in_settings_streaming') + '<br>' +
-                    '2. Or configure your source to output HLS (.m3u8) format'
+                    '1. ' + t('enable') + ' <strong>' + t('force_remux_2') + '</strong> ' + t('in_settings_streaming') + '<br>' +
+                    '2. ' + t('or_configure_source_hls')
                 );
                 return;
             }

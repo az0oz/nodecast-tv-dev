@@ -3,8 +3,8 @@
  */
 import { LANGUAGES, currentLanguage, setLanguageChoice, translatePage } from './core/i18n.js';
 // Arabic font, used only when the page is in Arabic
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
+import '@fontsource/almarai/400.css';
+import '@fontsource/almarai/700.css';
 import { t } from './core/i18n.js';
 
 translatePage();
@@ -155,7 +155,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || 'Authentication failed');
+            throw new Error(data.error || t('authentication_failed'));
         }
 
         // Clear any legacy token from older versions
@@ -196,7 +196,7 @@ document.getElementById('totp-form').addEventListener('submit', async (e) => {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.error || 'Verification failed');
+            throw new Error(data.error || t('verification_failed'));
         }
 
         window.location.replace('/');

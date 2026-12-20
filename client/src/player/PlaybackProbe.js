@@ -1,3 +1,5 @@
+import { t } from '../core/i18n.js';
+
 /** Metadata probes belong to the active playback, and share an ordered lease across replacements. */
 export class PlaybackProbe {
     constructor(fetchImpl = fetch) {
@@ -18,7 +20,7 @@ export class PlaybackProbe {
             if (controller.signal.aborted || this.controller !== controller || response.status === 409) {
                 throw Object.assign(new Error('Playback probe was superseded'), { name: 'AbortError' });
             }
-            if (response.ok === false) throw new Error(info.error || 'Unable to probe stream');
+            if (response.ok === false) throw new Error(info.error || t('unable_to_probe_stream'));
             return info;
         } finally { if (this.controller === controller) this.controller = null; }
     }

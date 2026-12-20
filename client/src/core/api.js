@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * API Client - Frontend API wrapper for NodeCast TV
  */
@@ -27,7 +29,7 @@ export const API = {
             result = await response.json();
         } else {
             const text = await response.text();
-            result = { error: text || 'API request failed' };
+            result = { error: text || t('api_request_failed') };
         }
 
         if (!response.ok) {
@@ -37,7 +39,7 @@ export const API = {
                 window.location.href = '/login.html';
                 throw new Error('Authentication required');
             }
-            throw new Error(result.error || `Server responded with ${response.status}`);
+            throw new Error(result.error || t('server_responded_with', { status: response.status }));
         }
 
         return result;

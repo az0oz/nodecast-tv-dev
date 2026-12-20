@@ -498,7 +498,7 @@ export class ChannelList {
               <div class="channel-name">${escapeHtml(channel.name)}</div>
               <div class="channel-program">${escapeHtml(this.getProgramInfo(channel) || '')}</div>
             </div>
-            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}">
+            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}">
               ${isFavorite ? Icons.favorite : Icons.favoriteOutline}
             </button>
           </div>
@@ -611,7 +611,7 @@ export class ChannelList {
               <div class="channel-name">${escapeHtml(channel.name)}</div>
               <div class="channel-program">${escapeHtml(this.getProgramInfo(channel) || '')}</div>
             </div>
-            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? 'Remove from Favorites' : 'Add to Favorites'}">
+            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}">
               ${isFavorite ? Icons.favorite : Icons.favoriteOutline}
             </button>
           </div>

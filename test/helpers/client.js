@@ -48,6 +48,7 @@ const IMPORT = /^import\s+(?:([\w$]+)|\{([^}]*)\})\s+from\s+'([^']+)';?\s*$/gm;
 const I18N_STUB = `const __en = ${fs.readFileSync(path.join(ROOT, 'client', 'src', 'locales', 'en.json'), 'utf8')};
 const t = (key, vars = {}) => String(__en[key] ?? key).replace(/\\{\\{(\\w+)\\}\\}/g, (m, name) => vars[name] ?? '');
 const dateLocale = () => undefined;
+const timeAgo = (value, unit) => new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(value, unit);
 const LANGUAGES = { auto: 'auto', en: 'English', ar: 'العربية' };
 const savedLanguageChoice = () => 'auto';
 const setLanguageChoice = () => false;

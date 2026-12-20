@@ -13,9 +13,16 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true })
 const clientSources = [...walk(path.join(ROOT, 'client', 'src')), path.join(ROOT, 'client', 'index.html'), path.join(ROOT, 'client', 'login.html')];
 
 test('Arabic has every English key, with the same placeholders', () => {
-    assert.deepStrictEqual(Object.keys(ar).sort(), Object.keys(en).sort());
+    // Arabic may have extra plural forms (_zero, _two, _few, _many); every English key must exist
+    const base = key => key.replace(/_(zero|one|two|few|many|other)$/, '');
+    const englishBases = new Set(Object.keys(en).map(base));
+    for (const key of Object.keys(en)) assert.ok(key in ar, `Arabic is missing "${key}"`);
+    for (const key of Object.keys(ar)) assert.ok(englishBases.has(base(key)), `Arabic has unknown key "${key}"`);
     for (const key of Object.keys(en)) {
-        assert.strictEqual(placeholders(ar[key]), placeholders(en[key]), `placeholders differ for "${key}"`);
+        // plural forms may spell the number out (شاشة واحدة), so they can drop {{count}}
+        const arVars = placeholders(ar[key]), enVars = placeholders(en[key]);
+        if (/_(one|two|zero)$/.test(key)) assert.ok(enVars.includes(arVars), `placeholders differ for "${key}"`);
+        else assert.strictEqual(arVars, enVars, `placeholders differ for "${key}"`);
         assert.ok(ar[key].trim(), `empty Arabic text for "${key}"`);
     }
 });
@@ -28,7 +35,7 @@ test('every key used in code and HTML exists in en.json', () => {
             ...[...src.matchAll(/\bt\('([a-z0-9_]+)'/g)].map(m => m[1]),
             ...[...src.matchAll(/data-i18n(?:-[a-z-]+)?="([a-z0-9_]+)"/g)].map(m => m[1])
         ];
-        for (const key of keys) if (!(key in en)) missing.push(`${path.relative(ROOT, file)}: ${key}`);
+        for (const key of keys) if (!(key in en) && !(`${key}_other` in en)) missing.push(`${path.relative(ROOT, file)}: ${key}`);
     }
     assert.deepStrictEqual(missing, []);
 });

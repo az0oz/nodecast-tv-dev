@@ -4578,11 +4578,11 @@ kbd {
 }
 
 .scroll-arrow.scroll-left {
-  inset-inline-start: -8px;
+  left: -8px; /* physical: the left arrow scrolls left in either direction */
 }
 
 .scroll-arrow.scroll-right {
-  inset-inline-end: -8px;
+  right: -8px;
 }
 
 .scroll-arrow.hidden {
@@ -5342,8 +5342,8 @@ body.mini-live #video-container:focus-within .mini-player-bar { opacity: 1; }
 /* =====================================================
    Arabic / right-to-left
    Layout uses logical properties (inline-start/end), so most of it
-   mirrors on its own. Video controls, seek bars and the TV Guide
-   timeline stay left to right, as in other Arabic video apps.
+   mirrors on its own, including the TV Guide timeline. Video controls
+   and seek bars stay left to right, as in other Arabic video apps.
    ===================================================== */
 html[lang="ar"],
 html[lang="ar"] body,
@@ -5351,19 +5351,23 @@ html[lang="ar"] button,
 html[lang="ar"] input,
 html[lang="ar"] select,
 html[lang="ar"] textarea {
-  font-family: 'IBM Plex Sans Arabic', 'Inter', -apple-system, 'Segoe UI', Tahoma, sans-serif;
+  font-family: 'Almarai', 'Inter', -apple-system, 'Segoe UI', Tahoma, sans-serif;
+}
+
+/* Arabic glyphs read smaller than Latin at the same size: a slightly larger base (rem-based UI scales with it) */
+html[lang="ar"],
+html[lang="ar"] body {
+  font-size: 15px;
 }
 
 [dir="rtl"] .watch-controls,
 [dir="rtl"] .watch-progress-container,
 [dir="rtl"] .progress-bar-container,
-[dir="rtl"] .cast-controls,
-[dir="rtl"] .guide-nav,
-[dir="rtl"] .epg-grid {
+[dir="rtl"] .cast-controls {
   direction: ltr;
 }
 
-/* Arabic programme and channel names inside the left-to-right guide */
+/* Mixed Arabic/English programme and channel names keep their own direction */
 [dir="rtl"] .epg-grid .epg-program-title,
 [dir="rtl"] .epg-grid .epg-channel-name {
   unicode-bidi: plaintext;
@@ -5379,11 +5383,16 @@ html[lang="ar"] textarea {
   }
 }
 
-/* Laptop widths: keep nav labels on one line; Search and Logout show
-   their icon only (tooltip keeps the name). Arabic labels are longer. */
-@media (min-width: 769px) and (max-width: 1280px) {
+/* Nav labels and the logo never wrap */
+.nav-link,
+.brand-text {
+  white-space: nowrap;
+}
+
+/* Laptop widths: Search and Logout show their icon only (tooltip keeps
+   the name). Arabic labels are longer. */
+@media (min-width: 769px) and (max-width: 1440px) {
   .nav-link {
-    white-space: nowrap;
     padding: var(--space-sm) 10px;
     gap: 6px;
   }
@@ -5408,4 +5417,26 @@ html[lang="ar"] textarea {
 }
 [dir="rtl"] input[type="range"] {
   direction: ltr;
+}
+
+/* Back / sidebar arrows point the other way in Arabic */
+[dir="rtl"] .watch-back-btn svg,
+[dir="rtl"] .sidebar-expand-btn svg,
+[dir="rtl"] .sidebar-collapse-btn svg,
+[dir="rtl"] #sidebar-collapse-btn svg {
+  transform: scaleX(-1);
+}
+
+/* Narrow laptops: logo icon only */
+@media (min-width: 769px) and (max-width: 1100px) {
+  .brand-text {
+    display: none;
+  }
+}
+
+/* Small laptops and tablets: the menu shows icons only (each link has a tooltip) */
+@media (min-width: 769px) and (max-width: 1023px) {
+  .navbar-menu .nav-link span:not(.nav-icon) {
+    display: none;
+  }
 }

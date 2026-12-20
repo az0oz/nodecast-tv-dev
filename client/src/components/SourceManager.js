@@ -109,21 +109,33 @@ export class SourceManager {
         }
     }
 
+    /** The server writes health notes in English; show the known ones in the current language. */
+    static translateHealthNote(note) {
+        let m;
+        if ((m = /^Account (.+)$/.exec(note))) return t('health_account_status', { status: m[1] });
+        if (note === 'Subscription expired') return t('health_subscription_expired');
+        if ((m = /^Expires in (\d+) days?$/.exec(note))) return t('health_expires_in_days', { count: Number(m[1]) });
+        if ((m = /^All (\d+) connections? in use$/.exec(note))) return t('health_all_connections_in_use', { count: Number(m[1]) });
+        if (note === 'Last sync failed') return t('health_last_sync_failed');
+        if ((m = /^Unreachable: (.*)$/.exec(note))) return t('health_unreachable', { reason: m[1] });
+        return note;
+    }
+
     /**
      * Plain-language health line for a source. Pure for tests.
      */
     static healthText(h, now = Date.now()) {
         const parts = [];
-        if (h.notes?.length) parts.push(...h.notes);
-        else if (h.status === 'ok') parts.push('Online');
-        if (h.latencyMs != null) parts.push(`${h.latencyMs} ms`);
-        if (h.maxConnections) parts.push(`${h.activeConnections ?? 0}/${h.maxConnections} connections`);
+        if (h.notes?.length) parts.push(...h.notes.map(SourceManager.translateHealthNote));
+        else if (h.status === 'ok') parts.push(t('health_online'));
+        if (h.latencyMs != null) parts.push(t('health_latency_ms', { ms: h.latencyMs }));
+        if (h.maxConnections) parts.push(t('health_connections', { active: h.activeConnections ?? 0, max: h.maxConnections }));
         if (h.expiresAt && h.daysLeft >= 7) parts.push(t('expires_date', { date: new Date(h.expiresAt).toLocaleDateString(dateLocale()) }));
         const c = h.counts || {};
-        if (c.live || c.movie || c.series) parts.push(`${c.live || 0} channels · ${c.movie || 0} movies · ${c.series || 0} series`);
+        if (c.live || c.movie || c.series) parts.push(t('health_counts', { live: c.live || 0, movies: c.movie || 0, series: c.series || 0 }));
         if (h.lastSync?.at) {
             const mins = Math.round((now - h.lastSync.at) / 60000);
-            parts.push(mins < 60 ? `synced ${mins} min ago` : mins < 2880 ? `synced ${Math.round(mins / 60)} h ago` : `synced ${Math.round(mins / 1440)} days ago`);
+            parts.push(mins < 60 ? t('health_synced_minutes', { count: mins }) : mins < 2880 ? t('health_synced_hours', { count: Math.round(mins / 60) }) : t('health_synced_days', { count: Math.round(mins / 1440) }));
         }
         return parts.join(' · ');
     }
@@ -258,7 +270,7 @@ export class SourceManager {
 
         const urlField = `
       <div class="form-group">
-        <label for="source-url">${type === 'xtream' ? 'Server URL' : 'URL'}</label>
+        <label for="source-url">${type === 'xtream' ? t('server_url') : t('url')}</label>
         <input type="text" id="source-url" class="form-input" 
                placeholder="${type === 'xtream' ? 'http://server.com:port' : 'https://example.com/playlist.m3u'}" 
                value="${source.url || ''}">
@@ -324,7 +336,7 @@ export class SourceManager {
                         const proceed = await this.showWarningModal({
                             title: t('large_playlist_warning'),
                             message: t('playlist_contains_count_channels', { count: estimate.count.toLocaleString(dateLocale()) }),
-                            details: `Syncing may take several minutes and app performance may be impacted with large playlists.<br><br>Consider using a filtered M3U from your provider to include only channels you actually watch.`,
+                            details: t('large_playlist_details'),
                             proceedText: t('proceed_anyway'),
                             cancelText: t('cancel')
                         });
@@ -450,7 +462,7 @@ export class SourceManager {
                         const proceed = await this.showWarningModal({
                             title: t('large_playlist_warning'),
                             message: t('playlist_contains_count_channels', { count: estimate.count.toLocaleString(dateLocale()) }),
-                            details: `Syncing may take several minutes and app performance may be impacted with large playlists.<br><br>Consider using a filtered M3U from your provider to include only channels you actually watch.`,
+                            details: t('large_playlist_details'),
                             proceedText: t('proceed_anyway'),
                             cancelText: t('cancel')
                         });
@@ -602,8 +614,8 @@ export class SourceManager {
     reloadContentTree() {
         const sourceId = this.contentSourceSelect?.value;
         if (!sourceId) {
-            const typeLabel = this.contentType === 'movies' ? 'movie categories' :
-                this.contentType === 'series' ? 'series categories' : 'groups and channels';
+            const typeLabel = this.contentType === 'movies' ? t('movie_categories') :
+                this.contentType === 'series' ? t('series_categories') : t('groups_and_channels');
             this.contentTree.innerHTML = `<p class="hint">${t('select_a_source_to_view_typelabel', { typeLabel })}</p>`;
             return;
         }
@@ -699,7 +711,7 @@ export class SourceManager {
 
                 // Normalize channel object
                 const channelId = ch.stream_id || ch.id || ch.url;
-                const channelName = ch.name || ch.tvgName || 'Unknown';
+                const channelName = ch.name || ch.tvgName || t('unknown');
 
                 groupMap[groupKey].items.push({
                     id: String(channelId),
@@ -904,7 +916,7 @@ export class SourceManager {
 
             this.treeData.groups = [{
                 id: 'all_categories',
-                name: 'Categories',
+                name: t('categories'),
                 type: 'group',
                 items: categories.sort((a, b) => a.category_name.localeCompare(b.category_name)).map(cat => ({
                     id: String(cat.category_id),
@@ -952,7 +964,7 @@ export class SourceManager {
 
             this.treeData.groups = [{
                 id: 'all_series_categories',
-                name: 'Categories',
+                name: t('categories'),
                 type: 'group',
                 items: categories.sort((a, b) => a.category_name.localeCompare(b.category_name)).map(cat => ({
                     id: String(cat.category_id),
