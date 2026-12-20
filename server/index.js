@@ -213,6 +213,7 @@ app.use('/api/history', require('./routes/history'));
 app.use('/api/search', require('./routes/search'));
 app.use('/api/catchup', require('./routes/catchup'));
 app.use('/api/metadata', require('./routes/metadata'));
+app.use('/api/cast', require('./routes/cast'));
 app.use('/api/openwebif', require('./routes/openwebif'));
 
 // SPA fallback - serve index.html for all non-API routes

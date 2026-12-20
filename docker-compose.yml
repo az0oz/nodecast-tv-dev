@@ -5,9 +5,13 @@ services:
     container_name: nodecast-tv
     ports:
       - "3000:3000"
+    # Cast to TV: TV discovery (mDNS/SSDP) needs the host network.
+    # Uncomment this and remove "ports" above to enable casting (Linux hosts).
+    # network_mode: host
     volumes:
       - ./data:/app/data
     restart: unless-stopped
     environment:
       - NODE_ENV=production
       - PORT=3000 # Internal container port
+      # - TMDB_API_KEY=your_key # optional: posters, cast, trailers from TMDB

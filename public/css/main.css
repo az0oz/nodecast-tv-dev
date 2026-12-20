@@ -5097,3 +5097,43 @@ body.mini-live #video-container:focus-within .mini-player-bar { opacity: 1; }
 }
 .meta-cast-name { margin-top: var(--space-xs); font-size: 0.75rem; color: var(--color-text-primary); }
 .meta-cast-role { font-size: 0.7rem; color: var(--color-text-muted); }
+
+/* =====================================================
+   Cast to TV
+   ===================================================== */
+.cast-devices { display: flex; flex-direction: column; gap: var(--space-sm); }
+.cast-device {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-md);
+  color: var(--color-text-primary);
+  text-align: left;
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+.cast-device:hover:not(:disabled) { border-color: var(--color-accent); }
+.cast-device-name { font-weight: 600; }
+.cast-device-type { font-size: 0.8rem; color: var(--color-text-secondary); }
+.cast-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space-md) + var(--ios-ui-bottom));
+  z-index: 1600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  max-width: calc(100vw - 2 * var(--space-md));
+  padding: var(--space-sm) var(--space-md);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(8px);
+  transform: translateX(-50%);
+}
+.cast-bar.hidden { display: none; }
+.cast-bar-text { overflow: hidden; font-size: 0.85rem; white-space: nowrap; text-overflow: ellipsis; }

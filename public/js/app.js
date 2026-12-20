@@ -25,6 +25,7 @@ class App {
         this.globalSearch = new GlobalSearch(this);
         this.attachPlayerCore();
         if (typeof MetadataEnhancer !== 'undefined') MetadataEnhancer.install(this);
+        if (typeof CastControl !== 'undefined') CastControl.install(this);
 
         this.init();
     }
