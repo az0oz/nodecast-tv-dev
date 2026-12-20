@@ -1,3 +1,4 @@
+const { resolveStreamUrl } = require('../services/streamRedirect');
 const { parseProgram } = require('../services/mpegTsProgram');
 const { redactUrl, redactText, validateHttpUrl } = require('../services/urlSecurity');
 const express = require('express');
@@ -88,6 +89,7 @@ router.get('/', async (req, res) => {
     const settings = await db.settings.get();
     const userAgent = db.getUserAgent(settings);
 
+    const target = await resolveStreamUrl(safeUrl, { userAgent });
     console.log(`[Remux] Starting remux for: ${redactUrl(safeUrl)}`);
     console.log(`[Remux] Using User-Agent: ${settings.userAgentPreset}`);
 
@@ -119,7 +121,7 @@ router.get('/', async (req, res) => {
         '-reconnect_delay_max', '10',
         // Prevent Range/HEAD requests that some providers reject with 405
         '-seekable', '0',
-        '-i', safeUrl,
+        '-i', target,
         // STRICT MAPPING: Only map video and audio, ignore subtitles/data/attachments
         // This prevents remux failure when source container has incompatible subtitle tracks (e.g. MKV -> MP4)
         '-map', program === null ? '0:v' : `0:p:${program}:v:0`,

@@ -1,6 +1,7 @@
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
 const { validateHttpUrl } = require('./urlSecurity');
+const { resolveStreamUrl } = require('./streamRedirect');
 
 const MAX_HLS_MANIFEST_BYTES = 5 * 1024 * 1024;
 
@@ -77,7 +78,8 @@ async function proxyStream(req, res) {
             };
             const range = req.get('range');
             if (range) headers.Range = range;
-            const upstream = await fetch(url, { headers, signal: controller.signal });
+            const target = await resolveStreamUrl(url, { headers, signal: controller.signal });
+            const upstream = await fetch(target, { headers, signal: controller.signal });
             if (upstream.status >= 500 && attempt < 2) {
                 await upstream.body?.cancel();
                 await new Promise(resolve => setTimeout(resolve, 500));

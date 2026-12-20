@@ -1,3 +1,4 @@
+const { resolveStreamUrl } = require('../services/streamRedirect');
 const { ProbeLeases, parseProbeLease, requestCancellation, cancelled } = require('../services/probeLeases');
 const probeLeases = new ProbeLeases();
 const { parseProgram, selectProgramStreams } = require('../services/mpegTsProgram');
@@ -167,7 +168,8 @@ router.get('/', async (req, res) => {
             if (cached && Date.now() - cached.timestamp < CACHE_TTL) return cached.result;
             console.log(`[Probe] Probing: ${redactUrl(url)}...`);
             try {
-                const data = await probeStream(url, ffprobePath, ua, req.app.locals.probeTimeoutMs || 15000, signal);
+                const target = await resolveStreamUrl(url, { userAgent: ua, signal });
+                const data = await probeStream(target, ffprobePath, ua, req.app.locals.probeTimeoutMs || 15000, signal);
                 if (signal.aborted) throw cancelled();
                 const analysis = analyzeProbeResult(data, url, program);
                 probeCache.set(cacheKey, { result: analysis, timestamp: Date.now() });

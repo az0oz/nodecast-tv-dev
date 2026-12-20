@@ -1,3 +1,4 @@
+const { resolveStreamUrl } = require('../services/streamRedirect');
 const { parseProgram } = require('../services/mpegTsProgram');
 const { redactUrl, redactText, validateHttpUrl, FFMPEG_PROTOCOL_WHITELIST } = require('../services/urlSecurity');
 const express = require('express');
@@ -57,7 +58,9 @@ router.post('/session', startupLimit, async (req, res) => {
     const userAgent = db.getUserAgent(settings);
 
     try {
-        session = await transcodeSession.createSession(url, {
+        const target = await resolveStreamUrl(url, { userAgent });
+        if (disconnected) return;
+        session = await transcodeSession.createSession(target, {
             playbackLeaseId, requestSequence, isLive: isLive === true,
             ownerId: req.user.id,
             ffmpegPath,
@@ -211,6 +214,7 @@ router.get('/', startupLimit, async (req, res) => {
     const settings = await db.settings.get();
     const userAgent = db.getUserAgent(settings);
 
+    const target = await resolveStreamUrl(url, { userAgent });
     console.log(`[Transcode] Starting transcoding for: ${redactUrl(url)}`);
     console.log(`[Transcode] Using User-Agent: ${settings.userAgentPreset}`);
     console.log(`[Transcode] Using binary: ${ffmpegPath}`);
@@ -240,7 +244,7 @@ router.get('/', startupLimit, async (req, res) => {
         '-reconnect_delay_max', '10',
         // Prevent Range/HEAD requests that some providers reject with 405
         '-seekable', '0',
-        '-i', url,
+        '-i', target,
         // Map only first video and audio stream (avoid subtitle streams causing issues)
         '-map', '0:v:0',
         '-map', '0:a:0?', // ? makes audio optional if not present
