@@ -108,7 +108,7 @@ class App {
         }
 
         // Navigation handling
-        document.querySelectorAll('.nav-link').forEach(link => {
+        document.querySelectorAll('.nav-link[data-page]').forEach(link => {
             link.addEventListener('click', (e) => {
                 e.preventDefault();
                 this.navigateTo(link.dataset.page);
@@ -233,6 +233,7 @@ class App {
     }
 
     navigateTo(pageName, replaceHistory = false) {
+        if (!pageName) return;
         // Don't navigate if already on this page
         if (this.currentPage === pageName && !replaceHistory) {
             return;
