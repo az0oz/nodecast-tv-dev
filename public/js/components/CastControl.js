@@ -174,12 +174,21 @@ const CastControl = {
     async control(action, value) {
         const a = CastControl.active;
         if (!a) return;
+        if (action === 'stop') {
+            // End locally at once: a stuck TV must never leave the user unable to stop
+            CastControl.end();
+            API.request('POST', '/cast/control', { deviceId: a.deviceId, action }).catch(err => console.warn('[Cast] Stop failed:', err.message));
+            return;
+        }
+        // Live TV: Play jumps back to the live edge instead of resuming where it was paused
+        if (action === 'resume' && a.kind === 'live') action = 'live';
         try {
             await API.request('POST', '/cast/control', { deviceId: a.deviceId, action, value });
         } catch (err) {
             console.warn('[Cast] Control failed:', err.message);
+            // Stream ended or the TV is stuck (e.g. provider connection taken by another device): rebuild it
+            if (action === 'live' || action === 'resume') return CastControl.switchTo(a.media);
         }
-        if (action === 'stop') return CastControl.end();
         CastControl.poll();
     },
 

@@ -158,7 +158,7 @@ class CastManager extends EventEmitter {
         return this.ensureReachable(device)
             .then(() => withTimeout(cb => device.player.play(media.url, opts, cb), PLAY_TIMEOUT_MS, unreachable))
             .then(() => {
-                this.sessions.set(deviceId, { title: opts.title, startedAt: Date.now(), url: media.url });
+                this.sessions.set(deviceId, { title: opts.title, startedAt: Date.now(), url: media.url, media });
                 this.emit('devices');
             });
     }
@@ -183,6 +183,13 @@ class CastManager extends EventEmitter {
             .replace('PAUSED_PLAYBACK', 'PAUSED').replace('STOPPED', 'IDLE').replace('TRANSITIONING', 'BUFFERING');
         const volume = status.volume?.level ?? status.volume ?? null;
         return { state, idleReason: status.idleReason || null, volume: typeof volume === 'number' ? volume : null };
+    }
+
+    /** Reload the current live stream on the TV: a fresh load starts at the live edge. */
+    goLive(deviceId) {
+        const media = this.sessions.get(deviceId)?.media;
+        if (!media) return Promise.reject(Object.assign(new Error('Nothing is casting'), { status: 409 }));
+        return this.play(deviceId, media);
     }
 
     control(deviceId, action, value) {

@@ -76,15 +76,31 @@ router.post('/play', async (req, res) => {
 
 /** GET /api/cast/status?deviceId= - what the TV is doing: { state, idleReason, volume } */
 router.get('/status', async (req, res) => {
-    try { res.json(await getManager().status(String(req.query.deviceId || ''))); } catch (err) { fail(res, err); }
+    try {
+        const deviceId = String(req.query.deviceId || '');
+        const status = await getManager().status(deviceId);
+        res.json({ ...status, stream: castStreams.streamState?.(deviceId) ?? null });
+    } catch (err) { fail(res, err); }
 });
 
 /** POST /api/cast/control { deviceId, action: pause|resume|stop|volume|seek, value? } */
 router.post('/control', async (req, res) => {
     const { deviceId, action, value } = req.body || {};
     try {
-        await getManager().control(deviceId, action, value).catch(err => { if (action !== 'stop') throw err; });
-        if (action === 'stop') await castStreams.releaseDevice(deviceId); // free the provider connection
+        if (action === 'stop') {
+            // Free the provider connection first: the TV may be stuck and slow to answer
+            await castStreams.releaseDevice(deviceId);
+            await getManager().control(deviceId, 'stop').catch(() => {});
+            return res.json({ ok: true });
+        }
+        if (action === 'live') {
+            // Back to the live edge: reload the running stream, or rebuild it if it has ended
+            const state = castStreams.streamState?.(deviceId);
+            if (!['running', 'starting', 'reconnecting'].includes(state)) return res.status(409).json({ error: 'The stream has ended', restart: true });
+            await getManager().goLive(deviceId);
+            return res.json({ ok: true });
+        }
+        await getManager().control(deviceId, action, value);
         res.json({ ok: true });
     } catch (err) {
         fail(res, err);

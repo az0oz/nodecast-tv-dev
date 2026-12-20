@@ -143,6 +143,17 @@ async function prepare({ deviceId, deviceType, providerUrl, live, container, own
     return { token, path: `/cast/${token}/stream.m3u8`, contentType: 'application/x-mpegURL', live };
 }
 
+/** Health of the stream a device is watching: running | starting | reconnecting | error | null. */
+function streamState(deviceId) {
+    for (const s of streams.values()) {
+        if (s.deviceId !== deviceId) continue;
+        if (s.kind !== 'hls') return 'running';
+        const session = transcodeSession.getSession(s.sessionId);
+        return session ? session.status : 'error';
+    }
+    return null;
+}
+
 function get(token) {
     const s = streams.get(token);
     if (s && !s.lastHit) console.log(`[Cast] TV connected to the stream for ${s.deviceId}`);
@@ -192,4 +203,4 @@ async function releaseDevice(deviceId) {
 
 function _reset() { for (const token of [...streams.keys()]) streams.delete(token); }
 
-module.exports = { prepare, get, release, releaseDevice, sweep, pipeTs, tsArgs, lanAddress, baseUrl, videoModeFor, directVodOk, _reset, _streams: streams };
+module.exports = { prepare, get, streamState, release, releaseDevice, sweep, pipeTs, tsArgs, lanAddress, baseUrl, videoModeFor, directVodOk, _reset, _streams: streams };
