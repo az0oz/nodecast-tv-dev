@@ -150,6 +150,7 @@ class SyncService {
 
             this.updateSyncStatus(sourceId, 'all', 'success');
             require('./epgFilter').clear(); // channel lists or guide changed
+            require('./searchCache').clear();
             console.log(`[Sync] Completed sync for source ${source.name}`);
 
         } catch (err) {

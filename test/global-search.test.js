@@ -59,4 +59,37 @@ test('global search finds visible items and live programmes across enabled sourc
     assert.deepEqual(pct.movies.map(m => m.name), ['Sports 100%']);
 
     assert.equal((await fetch(`${base}?q=a`)).status, 400);
+
+    // types=channels skips movies, series and programmes
+    const only = await (await fetch(`${base}?q=sports&types=channels`)).json();
+    assert.ok(only.channels.length > 0);
+    assert.equal(only.movies.length + only.series.length + only.programs.length, 0);
+
+    // Results are cached until the next sync clears them
+    const searchCache = require('../server/services/searchCache');
+    assert.ok(searchCache.size() > 0);
+    db.prepare("UPDATE playlist_items SET name = 'Renamed' WHERE type = 'live'").run();
+    const stale = await (await fetch(`${base}?q=sports&types=channels`)).json();
+    assert.deepEqual(stale, only);
+    searchCache.clear();
+    const fresh = await (await fetch(`${base}?q=sports&types=channels`)).json();
+    assert.equal(fresh.channels.length, 0);
+});
+
+test('search type parsing and cache expiry/eviction', () => {
+    const { parseTypes } = require('../server/routes/search');
+    assert.deepEqual([...parseTypes('channels')], ['channels']);
+    assert.deepEqual([...parseTypes('channels,bogus,movies')], ['channels', 'movies']);
+    assert.equal(parseTypes('').size, 4);
+    assert.equal(parseTypes('bogus').size, 4);
+
+    const cache = require('../server/services/searchCache');
+    cache.clear();
+    cache.set('a', 1, 0);
+    assert.equal(cache.get('a', 1000), 1);
+    assert.equal(cache.get('a', cache.TTL_MS + 1), undefined);
+    for (let i = 0; i < cache.MAX_ENTRIES + 5; i++) cache.set('k' + i, i, 0);
+    assert.equal(cache.size(), cache.MAX_ENTRIES);
+    assert.equal(cache.get('k0', 1), undefined); // oldest evicted
+    cache.clear();
 });

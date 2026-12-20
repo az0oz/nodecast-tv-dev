@@ -132,7 +132,7 @@ class MultiviewPage {
         const modal = document.getElementById('modal');
         document.getElementById('modal-title').textContent = 'Add channel';
         const body = document.getElementById('modal-body');
-        body.innerHTML = '<input class="input mv-search" type="search" placeholder="Search channels…" autocomplete="off"><div class="mv-results"></div>';
+        body.innerHTML = '<input class="form-input mv-search" type="search" placeholder="Search channels…" autocomplete="off"><div class="mv-results"></div>';
         document.getElementById('modal-footer').innerHTML = '<button class="btn btn-secondary" id="modal-close">Close</button>';
         modal.classList.add('active');
         const close = () => modal.classList.remove('active');
@@ -141,11 +141,16 @@ class MultiviewPage {
         const input = body.querySelector('.mv-search');
         const results = body.querySelector('.mv-results');
         let timer;
+        let requestId = 0;
         input.addEventListener('input', () => {
             clearTimeout(timer);
             timer = setTimeout(async () => {
+                const id = ++requestId;
                 if (input.value.trim().length < 2) { results.innerHTML = ''; return; }
-                const data = await API.request('GET', `/search?q=${encodeURIComponent(input.value.trim())}&limit=20`).catch(() => ({ channels: [] }));
+                results.innerHTML = '<p class="hint">Searching…</p>';
+                // Channels only: skips movies, series and the guide (much faster)
+                const data = await API.search(input.value, { limit: 20, types: 'channels' }).catch(() => ({ channels: [] }));
+                if (id !== requestId) return; // a newer search is on its way
                 results.innerHTML = (data.channels || []).map((c, idx) =>
                     `<button class="mv-result" data-idx="${idx}">${GlobalSearch.escape(c.name)} <span class="hint">${GlobalSearch.escape(c.sourceName || '')}</span></button>`).join('')
                     || '<p class="hint">No channels</p>';
@@ -155,7 +160,7 @@ class MultiviewPage {
                     this.playInTile(i, { sourceId: c.sourceId, streamId: String(c.id), name: c.name, icon: c.icon });
                     this.save();
                 }));
-            }, 250);
+            }, 200);
         });
         input.focus();
     }

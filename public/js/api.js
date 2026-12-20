@@ -190,7 +190,25 @@ const API = {
             adminDisable: (userId) => API.request('DELETE', `/auth/users/${userId}/2fa`),
             adminReset: (userId) => API.request('POST', `/auth/users/${userId}/2fa/reset`)
         }
-    }
+    },
+
+    /**
+     * Search with a short browser-side cache: retyping or backspacing is instant.
+     * @param {string} q
+     * @param {{limit?: number, types?: string}} [opts] types e.g. 'channels'
+     */
+    async search(q, { limit = 20, types = '' } = {}) {
+        const key = `${types}|${limit}|${q.trim().toLowerCase()}`;
+        const hit = API._searchCache.get(key);
+        if (hit && Date.now() - hit.at < 60000) return hit.value;
+        const params = new URLSearchParams({ q: q.trim(), limit: String(limit) });
+        if (types) params.set('types', types);
+        const value = await API.request('GET', `/search?${params}`);
+        API._searchCache.set(key, { at: Date.now(), value });
+        if (API._searchCache.size > 100) API._searchCache.delete(API._searchCache.keys().next().value);
+        return value;
+    },
+    _searchCache: new Map()
 };
 
 // Make API available globally

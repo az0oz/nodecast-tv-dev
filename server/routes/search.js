@@ -2,16 +2,25 @@ const express = require('express');
 const router = express.Router();
 const { sources } = require('../db');
 const { getDb } = require('../db/sqlite');
+const searchCache = require('../services/searchCache');
 
 const TYPES = { live: 'channels', movie: 'movies', series: 'series' };
 const MAX_LIMIT = 50;
+
+const ALL_TYPES = ['channels', 'movies', 'series', 'programs'];
+
+/** "channels,movies" -> Set; missing or unknown -> all types. */
+function parseTypes(value) {
+    const picked = String(value || '').split(',').map(t => t.trim()).filter(t => ALL_TYPES.includes(t));
+    return new Set(picked.length ? picked : ALL_TYPES);
+}
 
 function escapeLike(value) {
     return value.replace(/[\\%_]/g, ch => '\\' + ch);
 }
 
 /**
- * GET /api/search?q=term&limit=20
+ * GET /api/search?q=term&limit=20[&types=channels,movies,series,programs]
  * Searches channels, movies, series (by name) and upcoming EPG programmes (by title)
  * across all enabled sources. Results that start with the term rank first.
  */
@@ -20,6 +29,10 @@ router.get('/', async (req, res) => {
     if (q.length < 2) return res.status(400).json({ error: 'Query must be at least 2 characters' });
     if (q.length > 100) return res.status(400).json({ error: 'Query too long' });
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), MAX_LIMIT);
+    const wanted = parseTypes(req.query.types);
+    const cacheKey = `${[...wanted].sort().join(',')}|${limit}|${q.toLowerCase()}`;
+    const cached = searchCache.get(cacheKey);
+    if (cached) return res.json(cached);
 
     try {
         const allSources = await sources.getAll();
@@ -48,6 +61,7 @@ router.get('/', async (req, res) => {
         `);
 
         for (const [type, key] of Object.entries(TYPES)) {
+            if (!wanted.has(key)) continue;
             result[key] = itemStmt.all(type, ...sourceIds, contains, prefix, limit).map(row => {
                 const data = JSON.parse(row.data || '{}');
                 return {
@@ -68,7 +82,7 @@ router.get('/', async (req, res) => {
 
         // Programmes airing now or in the next 24h
         const now = Date.now();
-        const programs = db.prepare(`
+        const programs = !wanted.has('programs') ? [] : db.prepare(`
             SELECT channel_id, source_id, start_time, end_time, title, description
             FROM epg_programs
             WHERE source_id IN (${placeholders}) AND end_time > ? AND start_time < ?
@@ -109,11 +123,14 @@ router.get('/', async (req, res) => {
             };
         });
 
+        searchCache.set(cacheKey, result);
         res.json(result);
     } catch (err) {
         console.error('[Search] Error:', err);
         res.status(500).json({ error: 'Search failed' });
     }
 });
+
+router.parseTypes = parseTypes;
 
 module.exports = router;

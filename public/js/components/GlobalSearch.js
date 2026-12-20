@@ -99,7 +99,7 @@ class GlobalSearch {
         }
         this.list.innerHTML = '<div class="gs-hint">Searching…</div>';
         try {
-            const data = await API.request('GET', `/search?q=${encodeURIComponent(q)}&limit=15`);
+            const data = await API.search(q, { limit: 15 });
             if (id !== this.requestId) return; // stale response
             this.render(data);
         } catch (err) {
