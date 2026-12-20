@@ -193,7 +193,8 @@ app.use('/api', (req, res, next) => {
 });
 app.use('/api', (req, res, next) => {
     const adminAction = !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
-        && /^\/(sources|channels|settings|proxy\/cache)(\/|$)/.test(req.path);
+        && /^\/(sources|channels|settings|proxy\/cache)(\/|$)/.test(req.path)
+        && !/^\/settings\/user\/?$/.test(req.path);
     if (adminAction) return auth.requireAdmin(req, res, next);
     next();
 });

@@ -150,7 +150,20 @@ const API = {
     // Settings
     settings: {
         get: () => API.request('GET', '/settings'),
-        update: (data) => API.request('PUT', '/settings', data),
+        // Per-user keys go to /settings/user (any role); the rest are admin-only server settings
+        USER_KEYS: ['arrowKeysChangeChannel', 'overlayDuration', 'defaultVolume', 'rememberVolume', 'lastVolume',
+            'autoPlayNextEpisode', 'playbackRate', 'theme', 'accentColor', 'showStreamStats', 'skipIntroSeconds'],
+        update: async (data) => {
+            const user = {}, global = {};
+            for (const [k, v] of Object.entries(data || {})) (API.settings.USER_KEYS.includes(k) ? user : global)[k] = v;
+            let result;
+            if (Object.keys(global).length && window.app?.currentUser?.role === 'admin') {
+                result = await API.request('PUT', '/settings', global);
+            }
+            if (Object.keys(user).length) result = await API.request('PUT', '/settings/user', user);
+            return result || API.request('GET', '/settings');
+        },
+        updateUser: (data) => API.request('PUT', '/settings/user', data),
         reset: () => API.request('DELETE', '/settings'),
         getDefaults: () => API.request('GET', '/settings/defaults')
     },

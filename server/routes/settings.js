@@ -2,6 +2,49 @@ const express = require('express');
 const router = express.Router();
 const { settings, getDefaultSettings } = require('../db');
 const syncService = require('../services/syncService');
+const { userSettings } = require('../db/sqlite');
+const { USER_SETTING_KEYS, getUserDefaults, validateUserSettings } = require('../config/userSettings');
+
+// Global settings, then the user's own preferences on top.
+// Older installs kept playback prefs globally; those act as the user's defaults.
+async function getMergedSettings(userId) {
+    const global = await settings.get();
+    return { ...getUserDefaults(), ...global, ...userSettings.get(userId) };
+}
+
+function splitUpdates(updates) {
+    const user = {};
+    const global = {};
+    for (const [key, value] of Object.entries(updates || {})) {
+        (USER_SETTING_KEYS.includes(key) ? user : global)[key] = value;
+    }
+    return { user, global };
+}
+
+/**
+ * Update the signed-in user's own preferences (any role)
+ * PUT /api/settings/user
+ */
+router.put('/user', (req, res) => {
+    const { values, errors } = validateUserSettings(req.body);
+    if (errors.length) return res.status(400).json({ error: errors.join('; ') });
+    try {
+        userSettings.update(req.user.id, values);
+        getMergedSettings(req.user.id).then(merged => res.json(merged));
+    } catch (err) {
+        console.error('Error updating user settings:', err);
+        res.status(500).json({ error: 'Failed to save settings' });
+    }
+});
+
+/**
+ * Reset the signed-in user's preferences
+ * DELETE /api/settings/user
+ */
+router.delete('/user', async (req, res) => {
+    userSettings.reset(req.user.id);
+    res.json(await getMergedSettings(req.user.id));
+});
 
 /**
  * Get all settings
@@ -9,8 +52,7 @@ const syncService = require('../services/syncService');
  */
 router.get('/', async (req, res) => {
     try {
-        const currentSettings = await settings.get();
-        res.json(currentSettings);
+        res.json(await getMergedSettings(req.user.id));
     } catch (err) {
         console.error('Error getting settings:', err);
         res.status(500).json({ error: err.message });
@@ -24,7 +66,12 @@ router.get('/', async (req, res) => {
 router.put('/', async (req, res) => {
     try {
         const updates = req.body;
-        const updatedSettings = await settings.update(updates);
+        const split = splitUpdates(updates);
+        const { values, errors } = validateUserSettings(split.user);
+        if (errors.length) return res.status(400).json({ error: errors.join('; ') });
+        if (Object.keys(split.global).length) await settings.update(split.global);
+        if (Object.keys(values).length) userSettings.update(req.user.id, values);
+        const updatedSettings = await getMergedSettings(req.user.id);
 
         // If sync interval changed, restart the server-side sync timer
         if (updates.epgRefreshInterval !== undefined) {

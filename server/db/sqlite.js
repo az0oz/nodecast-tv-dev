@@ -137,6 +137,15 @@ function initSchema() {
         CREATE INDEX IF NOT EXISTS idx_history_user_item ON watch_history(user_id, item_id);
     `);
 
+    // Per-user preferences
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS user_settings (
+            user_id INTEGER PRIMARY KEY,
+            data JSON NOT NULL DEFAULT '{}',
+            updated_at INTEGER NOT NULL
+        );
+    `);
+
     // Migration: Add source_id column if missing (for existing databases)
     try {
         db.exec(`ALTER TABLE watch_history ADD COLUMN source_id INTEGER`);
@@ -218,8 +227,35 @@ const favorites = {
     }
 };
 
+// ============================================================
+// Per-user settings
+// ============================================================
+const userSettings = {
+    get(userId) {
+        const row = getDb().prepare('SELECT data FROM user_settings WHERE user_id = ?').get(userId);
+        return row ? JSON.parse(row.data || '{}') : {};
+    },
+
+    update(userId, patch) {
+        const db = getDb();
+        return db.transaction(() => {
+            const merged = { ...userSettings.get(userId), ...patch };
+            db.prepare(`
+                INSERT INTO user_settings (user_id, data, updated_at) VALUES (?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
+            `).run(userId, JSON.stringify(merged), Date.now());
+            return merged;
+        })();
+    },
+
+    reset(userId) {
+        getDb().prepare('DELETE FROM user_settings WHERE user_id = ?').run(userId);
+    }
+};
+
 module.exports = {
     getDb,
     initSchema,
-    favorites
+    favorites,
+    userSettings
 };
