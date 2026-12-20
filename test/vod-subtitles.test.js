@@ -1,5 +1,6 @@
 process.env.ALLOW_LOCAL_MEDIA_URLS = 'true';
 const test = require('node:test'), assert = require('node:assert/strict');
+const { browserSource } = require('./helpers/client');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http'), vm = require('node:vm');
 const { spawnSync } = require('node:child_process'), { createRequire } = require('node:module');
 const express = require('express');
@@ -35,14 +36,14 @@ test('Watch VOD probes expose real embedded subtitles for HLS and remux, align s
         for (const [name, offset] of [['video', '0'], ['seek', '6']]) run(['-ss', offset, '-i', movie, '-map', '0:v', '-map', '0:a', '-c', 'copy',
             '-f', 'hls', '-hls_time', '1', '-hls_list_size', '0', '-hls_segment_filename', path.join(dir, name + '%d.ts'), path.join(dir, name + '.m3u8')]);
         const scripts = ['/js/components/CaptionTracks.js', '/js/components/HlsAudioRecovery.js', '/js/components/PlaybackProbe.js',
-            '/js/components/VodDuration.js', '/js/pages/WatchPage.js'], root = path.join(__dirname, '../public');
+            '/js/components/VodDuration.js', '/js/pages/WatchPage.js'];
         const app = express(), requests = [];
         app.locals.ffmpegPath = binary;
         app.locals.ffprobePath = spawnSync('ffprobe', ['-version'], { stdio: 'ignore' }).status === 0 ? 'ffprobe' : require('@ffprobe-installer/ffprobe').path;
         app.use((req, res, next) => { requests.push(req.url); next(); });
         app.get('/', (req, res) => res.type('html').send(`<video muted></video><div id="list"></div><div id="menu"></div><div id="ui"></div><script src="/hls.js"></script>${scripts.map(src => `<script src="${src}"></script>`).join('')}`));
         app.get('/hls.js', (req, res) => res.type('js').send(fs.readFileSync(require.resolve('hls.js/dist/hls.min.js'))));
-        for (const file of scripts) app.get(file, (req, res) => res.type('js').send(fs.readFileSync(path.join(root, file))));
+        for (const file of scripts) app.get(file, (req, res) => res.type('js').send(browserSource(file)));
         for (const name of ['/movie.mkv', '/movie.ts']) app.get(name, (req, res) => res.type('video/x-matroska').send(fs.readFileSync(movie)));
         app.get('/direct.mp4', (req, res) => res.sendFile(direct));
         app.use('/api/probe', route('probe.js')); app.use('/api/subtitle', route('subtitle.js')); app.use('/api/remux', route('remux.js'));

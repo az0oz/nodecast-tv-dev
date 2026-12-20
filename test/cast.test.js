@@ -6,7 +6,8 @@ const path = require('node:path');
 const EventEmitter = require('node:events');
 const { CastManager } = require('../server/services/castManager');
 const castStreams = require('../server/services/castStreams');
-const CastControl = require('../public/js/components/CastControl');
+const { clientModule } = require('./helpers/client');
+const CastControl = clientModule('components/CastControl.js').CastControl;
 
 function fakeBrowser(players) {
     const b = new EventEmitter();
@@ -175,12 +176,12 @@ test('TV stream links are token-gated with open CORS', async t => {
 });
 
 test('CastControl describes what each player is showing', () => {
-    assert.deepEqual(CastControl.describe('live', { currentChannel: { sourceId: 2, streamId: 9, name: 'News', tvgLogo: 'http://l' } }),
+    assert.deepEqual(CastControl.describeMedia('live', { currentChannel: { sourceId: 2, streamId: 9, name: 'News', tvgLogo: 'http://l' } }),
         { sourceId: 2, streamId: '9', type: 'live', title: 'News', poster: 'http://l' });
-    assert.equal(CastControl.describe('live', { currentChannel: null }), null);
-    assert.equal(CastControl.describe('vod', { content: { id: 3, type: 'movie', sourceId: 2, containerExtension: 'mp4', title: 'M' } }).type, 'movie');
-    assert.equal(CastControl.describe('vod', { content: { id: 4, type: 'series', sourceId: 2 } }).type, 'series');
-    assert.equal(CastControl.describe('vod', { content: { id: 'c', type: 'catchup' } }), null);
+    assert.equal(CastControl.describeMedia('live', { currentChannel: null }), null);
+    assert.equal(CastControl.describeMedia('vod', { content: { id: 3, type: 'movie', sourceId: 2, containerExtension: 'mp4', title: 'M' } }).type, 'movie');
+    assert.equal(CastControl.describeMedia('vod', { content: { id: 4, type: 'series', sourceId: 2 } }).type, 'series');
+    assert.equal(CastControl.describeMedia('vod', { content: { id: 'c', type: 'catchup' } }), null);
 });
 
 test('the cast screen explains what the TV is doing', () => {

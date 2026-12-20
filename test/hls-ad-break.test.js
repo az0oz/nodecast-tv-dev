@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { browserSource } = require('./helpers/client');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -35,15 +36,14 @@ test('Chromium plays program/ad/program audio with decoder resets at played boun
             }
         }
         manifest.push('#EXT-X-ENDLIST');
-        const root = path.join(__dirname, '../public');
         const scripts = ['/js/components/CaptionTracks.js', '/js/components/HlsAudioRecovery.js',
-            '/js/components/PlaybackProbe.js', '/js/components/PlayerFullscreen.js', '/js/components/VideoPlayer.js', '/js/pages/WatchPage.js'];
+            '/js/components/PlaybackProbe.js', '/js/components/PlayerFullscreen.js', '/js/components/LivePlayer.js', '/js/pages/WatchPage.js'];
         const server = http.createServer((req, res) => {
             const url = new URL(req.url, 'http://fixture.test');
             const send = (type, data) => { res.writeHead(200, { 'Content-Type': type }); res.end(data); };
             if (url.pathname === '/') return send('text/html', `<video></video><div id="ui"></div><div id="list"></div><script src="/hls.js"></script>${scripts.map(src => `<script src="${src}"></script>`).join('')}`);
             if (url.pathname === '/hls.js') return send('application/javascript', fs.readFileSync(require.resolve('hls.js/dist/hls.min.js')));
-            if (scripts.includes(url.pathname)) return send('application/javascript', fs.readFileSync(path.join(root, url.pathname)));
+            if (scripts.includes(url.pathname)) return send('application/javascript', browserSource(url.pathname));
             if (url.pathname === '/ads.m3u8') return send('application/vnd.apple.mpegurl', manifest.join('\n') + '\n');
             if (url.pathname === '/api/subtitle') return send('text/vtt', 'WEBVTT\n\n00:00:00.000 --> 00:00:09.000\nTest caption\n\n');
             if (files.has(url.pathname)) return send('video/mp2t', files.get(url.pathname));
@@ -55,7 +55,7 @@ test('Chromium plays program/ad/program audio with decoder resets at played boun
             executablePath: process.env.NODECAST_BROWSER_EXECUTABLE || undefined });
         t.after(() => browser.close());
         const base = `http://127.0.0.1:${server.address().port}`;
-        for (const name of ['VideoPlayer', 'WatchPage']) {
+        for (const name of ['LivePlayer', 'WatchPage']) {
             const page = await browser.newPage();
             const errors = [];
             page.on('pageerror', error => errors.push(error.message));
@@ -77,7 +77,7 @@ test('Chromium plays program/ad/program audio with decoder resets at played boun
                 await context.resume();
                 window.measurements = { recoveries: [], tones: [], formats: [], played: [], errors: [] };
                 let cc = 0;
-                if (name === 'VideoPlayer') await player.play({ id: 'fixture', name: 'Ad fixture' }, `${base}/ads.m3u8`);
+                if (name === 'LivePlayer') await player.play({ id: 'fixture', name: 'Ad fixture' }, `${base}/ads.m3u8`);
                 else player.playHls(`${base}/ads.m3u8`);
                 player.getCaptionTracks().setProbe({ subtitles: [{ index: 1, title: 'Extracted', language: 'en' }] }, 'http://provider.test/source');
                 const hls = player.hls;

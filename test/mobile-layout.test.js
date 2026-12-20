@@ -1,14 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
+const { browserSource } = require('./helpers/client');
 for (const engine of ['chromium','webkit']) {
     test(`${engine} keeps mobile player controls visible and clickable through viewport changes`,
         { skip: process.env.NODECAST_BROWSER_TESTS === '1' ? false : 'Browser tests enabled in CI', timeout: 45000 }, async t => {
-            const type=require('playwright')[engine],root=path.join(__dirname,'../public');
+            const type=require('playwright')[engine],root=path.join(__dirname,'../client');
             const scripts=['/js/pages/WatchPage.js','/js/pages/SeriesPage.js'];
             const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]*https:\/\/[^>]*>/gi,'');
             const server=http.createServer((req,res)=>{
                 const name=new URL(req.url,'http://fixture').pathname;
                 if(name==='/'){res.setHeader('Content-Type','text/html');res.end(html+scripts.map(src=>`<script src="${src}"></script>`).join(''));return;}
-                if(name==='/css/main.css'||scripts.includes(name)){res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(fs.readFileSync(path.join(root,name)));return;}
+                if(name==='/css/main.css'||scripts.includes(name)){res.setHeader('Content-Type',name.endsWith('.css')?'text/css':'text/javascript');res.end(name.endsWith('.css')?fs.readFileSync(path.join(root,name)):browserSource(name));return;}
                 res.writeHead(404);res.end();
             });
             await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

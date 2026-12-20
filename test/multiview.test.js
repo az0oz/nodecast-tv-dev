@@ -2,8 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const MultiviewPage = require('../public/js/pages/MultiviewPage');
-const TilePlayer = require('../public/js/components/TilePlayer');
+const { browserSource, clientModule, clientFile } = require('./helpers/client');
+const MultiviewPage = clientModule('pages/MultiviewPage.js').MultiviewPage;
+const TilePlayer = clientModule('player/TilePlayer.js').TilePlayer;
 
 test('saved multiview state is validated and trimmed to the layout', () => {
     assert.deepEqual(MultiviewPage.parseSaved(null), { layout: 4, channels: [], audioMode: 'focus' });
@@ -34,13 +35,13 @@ test('audio: focused tile only, or every unmuted tile together', () => {
 });
 
 test('tiles use the main player pipeline: transcode HEVC/AC3, remux raw TS, else direct', () => {
-    assert.deepEqual(TilePlayer.plan({ video: 'hevc', audio: 'aac', needsTranscode: true }), { mode: 'transcode', videoMode: 'encode' });
-    assert.deepEqual(TilePlayer.plan({ video: 'h264', audio: 'ac3', needsTranscode: true }), { mode: 'transcode', videoMode: 'copy' });
-    assert.deepEqual(TilePlayer.plan({ video: 'h264', needsRemux: true }), { mode: 'remux' });
-    assert.deepEqual(TilePlayer.plan({ video: 'h264', compatible: true }), { mode: 'direct' });
-    assert.deepEqual(TilePlayer.plan(null), { mode: 'direct' }); // probe failed
-    assert.deepEqual(TilePlayer.plan(null, { forceVideoTranscode: true }), { mode: 'transcode', videoMode: 'encode' });
-    assert.deepEqual(TilePlayer.plan({ video: 'h264' }, { forceRemux: true }), { mode: 'remux' });
+    assert.deepEqual(TilePlayer.choosePlaybackMode({ video: 'hevc', audio: 'aac', needsTranscode: true }), { mode: 'transcode', videoMode: 'encode' });
+    assert.deepEqual(TilePlayer.choosePlaybackMode({ video: 'h264', audio: 'ac3', needsTranscode: true }), { mode: 'transcode', videoMode: 'copy' });
+    assert.deepEqual(TilePlayer.choosePlaybackMode({ video: 'h264', needsRemux: true }), { mode: 'remux' });
+    assert.deepEqual(TilePlayer.choosePlaybackMode({ video: 'h264', compatible: true }), { mode: 'direct' });
+    assert.deepEqual(TilePlayer.choosePlaybackMode(null), { mode: 'direct' }); // probe failed
+    assert.deepEqual(TilePlayer.choosePlaybackMode(null, { forceVideoTranscode: true }), { mode: 'transcode', videoMode: 'encode' });
+    assert.deepEqual(TilePlayer.choosePlaybackMode({ video: 'h264' }, { forceRemux: true }), { mode: 'remux' });
     assert.deepEqual(TilePlayer.statusFor({ mode: 'transcode', videoMode: 'encode' }), ['transcoding', 'Transcoding (Video)']);
     assert.deepEqual(TilePlayer.statusFor({ mode: 'direct' }), ['direct', 'Direct']);
     assert.match(TilePlayer.refusal({ error: 'Server returned 403 Forbidden (access denied)' }), /refused \(403\)/);
@@ -63,14 +64,14 @@ test('a source is never asked for more streams than its plan allows', () => {
 });
 
 test('provider refusals are reported immediately; other non-fatal errors stay quiet', () => {
-    assert.match(MultiviewPage.errorMessage({ fatal: false, response: { code: 404 } }), /connection limit/);
-    assert.match(MultiviewPage.errorMessage({ fatal: true, response: { code: 458 } }), /refused \(458\)/);
-    assert.equal(MultiviewPage.errorMessage({ fatal: false, details: 'bufferStalledError' }), '');
-    assert.equal(MultiviewPage.errorMessage({ fatal: true, response: { code: 500 } }), 'Stream error 500');
-    assert.equal(MultiviewPage.errorMessage({ fatal: true }), 'Stream error');
+    assert.match(TilePlayer.errorMessage({ fatal: false, response: { code: 404 } }), /connection limit/);
+    assert.match(TilePlayer.errorMessage({ fatal: true, response: { code: 458 } }), /refused \(458\)/);
+    assert.equal(TilePlayer.errorMessage({ fatal: false, details: 'bufferStalledError' }), '');
+    assert.equal(TilePlayer.errorMessage({ fatal: true, response: { code: 500 } }), 'Stream error 500');
+    assert.equal(TilePlayer.errorMessage({ fatal: true }), 'Stream error');
     // nodecast's own transcode segments are not provider refusals
-    assert.equal(MultiviewPage.errorMessage({ fatal: false, response: { code: 404 }, frag: { url: 'http://localhost/api/transcode/abc/seg5.ts' } }), '');
-    assert.match(MultiviewPage.errorMessage({ fatal: true, response: { code: 404 }, frag: { url: 'http://localhost/api/transcode/abc/seg5.ts' } }), /press Play to retry/);
+    assert.equal(TilePlayer.errorMessage({ fatal: false, response: { code: 404 }, frag: { url: 'http://localhost/api/transcode/abc/seg5.ts' } }), '');
+    assert.match(TilePlayer.errorMessage({ fatal: true, response: { code: 404 }, frag: { url: 'http://localhost/api/transcode/abc/seg5.ts' } }), /press Play to retry/);
 });
 
 test('tile markup carries the main player controls', () => {
@@ -81,12 +82,14 @@ test('tile markup carries the main player controls', () => {
     assert.ok(!html.includes('mv-stop'), 'tiles have no Stop button (✕ ends the stream)');
 });
 
-test('multiview page is registered with a nav link and scripts in order', () => {
-    const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-    const app = fs.readFileSync(path.join(__dirname, '../public/js/app.js'), 'utf8');
+test('multiview page is registered with a nav link and its modules', () => {
+    const html = fs.readFileSync(clientFile('index.html'), 'utf8');
+    const app = browserSource('core/App.js');
     assert.match(html, /data-page="multiview"/);
-    const idx = (s) => html.indexOf(s);
-    assert.ok(idx('PlaybackProbe.js') < idx('TilePlayer.js') && idx('PlaybackSessions.js') < idx('TilePlayer.js'));
-    assert.ok(idx('TilePlayer.js') < idx('/js/pages/MultiviewPage.js'));
+    const tile = fs.readFileSync(clientFile('player/TilePlayer.js'), 'utf8');
+    assert.match(tile, /import \{ PlaybackProbe \} from '.\/PlaybackProbe.js'/);
+    assert.match(tile, /import \{ PlaybackSessions \} from '.\/PlaybackSessions.js'/);
+    assert.match(fs.readFileSync(clientFile('core/App.js'), 'utf8'), /import \{ MultiviewPage \} from '..\/pages\/MultiviewPage.js'/);
+    assert.match(html, /<script type="module" src="\/src\/main.js">/);
     assert.match(app, /this\.pages\.multiview = new MultiviewPage\(this\)/);
 });

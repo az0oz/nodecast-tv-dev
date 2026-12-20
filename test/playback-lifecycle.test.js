@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const http = require('node:http');
 const { spawnSync } = require('node:child_process');
 const express = require('express');
+const { browserSource, clientModule } = require('./helpers/client');
 
 function serviceFixture(t, overrides = {}, nativeSpawn = false) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodecast-lifecycle-test-'));
@@ -207,7 +208,7 @@ test('a subprocess spawn error becomes a failed session without an unhandled err
 test('browser release and replacement discard late session responses, including insecure HTTP UUID fallback', async () => {
     const requests = [], pending = [], intervals = new Set();
     const window = { crypto: { getRandomValues: values => crypto.webcrypto.getRandomValues(values) }, addEventListener() {} };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/components/PlaybackSessions.js'), 'utf8'), {
+    vm.runInNewContext(browserSource('player/PlaybackSessions.js'), {
         window, AbortController, Uint8Array, setInterval: callback => { intervals.add(callback); return callback; }, clearInterval: callback => intervals.delete(callback),
         fetch(url, options) {
             requests.push({ url, options });
@@ -238,8 +239,8 @@ test('browser release and replacement discard late session responses, including 
 test('Watch resume and session seeking preserve original content time and total duration', async () => {
     const window = {}, calls = [];
     const PlaybackSessions = class { async create(url, options) { calls.push({ url, options }); return { sessionId: 'owned', playlistUrl: '/owned.m3u8' }; } };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/pages/WatchPage.js'), 'utf8'), {
-        window, PlaybackSessions, VodDuration: require('../public/js/components/VodDuration')
+    vm.runInNewContext(browserSource('pages/WatchPage.js'), {
+        window, PlaybackSessions, VodDuration: clientModule('player/VodDuration.js').VodDuration
     });
     const watch = Object.create(window.WatchPage.prototype);
     Object.assign(watch, { playbackGeneration: 1, resumeTime: 120, sourceDuration: 600, currentUrl: 'http://provider.test/movie',
@@ -258,7 +259,7 @@ test('Watch resume and session seeking preserve original content time and total 
     assert.equal(watch.playlist, '/owned.m3u8');
 });
 
-for (const name of ['VideoPlayer', 'WatchPage']) {
+for (const name of ['LivePlayer', 'WatchPage']) {
     test(`${name} ignores callbacks from an obsolete HLS instance`, () => {
         const window = {};
         class Hls extends EventEmitter {
@@ -266,8 +267,8 @@ for (const name of ['VideoPlayer', 'WatchPage']) {
             static ErrorTypes = { NETWORK_ERROR: 'network', MEDIA_ERROR: 'media' };
             loadSource() {} attachMedia() {} destroy() { this.destroyed = true; }
         }
-        const file = name === 'VideoPlayer' ? 'components/VideoPlayer.js' : 'pages/WatchPage.js';
-        vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js', file), 'utf8'), { window, Hls, HlsAudioRecovery: require('../public/js/components/HlsAudioRecovery'), PlaybackProbe: require('../public/js/components/PlaybackProbe'), CaptionTracks: require('../public/js/components/CaptionTracks'), console: { log() {}, error() {} } });
+        const file = name === 'LivePlayer' ? 'player/LivePlayer.js' : 'pages/WatchPage.js';
+        vm.runInNewContext(browserSource(file), { window, Hls, HlsAudioRecovery: clientModule('player/HlsAudioRecovery.js').HlsAudioRecovery, PlaybackProbe: clientModule('player/PlaybackProbe.js').PlaybackProbe, CaptionTracks: clientModule('player/CaptionTracks.js').CaptionTracks, console: { log() {}, error() {} } });
         const player = Object.create(window[name].prototype);
         let plays = 0;
         player.video = { play: async () => { plays++; } };

@@ -3,9 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const MiniPlayer = require('../public/js/components/MiniPlayer');
+const { browserSource, clientModule, clientFile } = require('./helpers/client');
+const MiniPlayer = clientModule('components/MiniPlayer.js').MiniPlayer;
 
-const pub = (...p) => path.join(__dirname, '../public', ...p);
+const pub = (...p) => clientFile(path.join(...p));
 
 test('mini player shows only for a playing live channel off the live/watch pages', () => {
     const playing = { currentChannel: { name: 'News' }, video: { paused: false } };
@@ -21,10 +22,10 @@ test('theme and accent are applied to <html> with safe fallbacks', () => {
     const root = { dataset: {} };
     const document = { documentElement: root, querySelector: () => null };
     const window = {};
-    vm.runInNewContext(fs.readFileSync(pub('js/components/Appearance.js'), 'utf8'), { window, document, getComputedStyle: () => ({ getPropertyValue: () => '' }) });
-    window.Appearance.apply({ theme: 'oled', accentColor: 'rose' });
+    vm.runInNewContext(browserSource('components/Appearance.js'), { window, document, getComputedStyle: () => ({ getPropertyValue: () => '' }) });
+    window.Appearance.applySettings({ theme: 'oled', accentColor: 'rose' });
     assert.deepEqual({ ...root.dataset }, { theme: 'oled', accent: 'rose' });
-    window.Appearance.apply({ theme: 'neon', accentColor: '<script>' });
+    window.Appearance.applySettings({ theme: 'neon', accentColor: '<script>' });
     assert.deepEqual({ ...root.dataset }, { theme: 'dark', accent: 'indigo' });
 });
 

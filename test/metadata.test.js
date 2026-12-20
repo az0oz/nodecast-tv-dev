@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { clientModule } = require('./helpers/client');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodecast-meta-test-'));
 process.env.NODECAST_DATA_DIR = dir;
@@ -10,7 +11,7 @@ delete process.env.TMDB_API_KEY;
 fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({ sources: [], hiddenItems: [], favorites: [], users: [], settings: {} }));
 const { getDb } = require('../server/db/sqlite');
 const tmdb = require('../server/services/tmdb');
-const MetadataEnhancer = require('../public/js/components/MetadataEnhancer');
+const MetadataEnhancer = clientModule('components/MetadataEnhancer.js').MetadataEnhancer;
 test.after(() => { getDb().close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test('cleanTitle strips provider noise and extracts the year', () => {

@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const VodDuration = require('../public/js/components/VodDuration');
+const { browserSource, clientModule } = require('./helpers/client');
+const VodDuration = clientModule('player/VodDuration.js').VodDuration;
 
 test('VOD duration understands provider fields, clock strings and invalid values', () => {
     for (const [input, expected] of [[5400, 5400], ['5400.5', 5400.5], ['01:30:00', 5400], ['45:30', 2730], ['90:00', 5400]]) {
@@ -16,7 +17,7 @@ test('VOD duration understands provider fields, clock strings and invalid values
 
 test('Watch displays provider totals for sessions, browser totals for direct media, and resets between content', () => {
     const window = {};
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/pages/WatchPage.js'), 'utf8'), { window, VodDuration, HlsAudioRecovery: require('../public/js/components/HlsAudioRecovery'), CaptionTracks: require('../public/js/components/CaptionTracks') });
+    vm.runInNewContext(browserSource('pages/WatchPage.js'), { window, VodDuration, HlsAudioRecovery: clientModule('player/HlsAudioRecovery.js').HlsAudioRecovery, CaptionTracks: clientModule('player/CaptionTracks.js').CaptionTracks });
     const watch = Object.create(window.WatchPage.prototype);
     let hidden;
     Object.assign(watch, { video: { duration: Infinity }, durationEl: {},

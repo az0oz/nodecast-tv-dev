@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { clientModule } = require('./helpers/client');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodecast-p4-test-'));
 process.env.NODECAST_DATA_DIR = dir;
@@ -17,9 +18,9 @@ fs.writeFileSync(path.join(dir, 'db.json'), JSON.stringify({
 const { getDb } = require('../server/db/sqlite');
 const health = require('../server/services/sourceHealth');
 const parental = require('../server/services/parental');
-const Reminders = require('../public/js/components/Reminders');
-const Parental = require('../public/js/components/Parental');
-const SourceManager = require('../public/js/components/SourceManager');
+const Reminders = clientModule('components/Reminders.js').Reminders;
+const Parental = clientModule('components/Parental.js').Parental;
+const SourceManager = clientModule('components/SourceManager.js').SourceManager;
 test.after(() => { getDb().close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 const DAY = 86400000;
@@ -69,7 +70,8 @@ test('health line reads plainly', () => {
     }, NOW);
     assert.match(text, /^Online · 120 ms · 0\/1 connections · expires .+ · 10 channels · 5 movies · 2 series · synced 3 h ago$/);
     assert.equal(SourceManager.healthText({ status: 'error', notes: ['Unreachable: Timed out'], latencyMs: null }, NOW), 'Unreachable: Timed out');
-    assert.equal(SourceManager.esc('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
+    const { escapeHtml } = clientModule('utils/html.js');
+    assert.equal(escapeHtml('<b>"x"</b>'), '&lt;b&gt;&quot;x&quot;&lt;/b&gt;');
 });
 
 test('PIN hashing, validation and keyword matching', () => {
@@ -86,8 +88,8 @@ test('PIN hashing, validation and keyword matching', () => {
     const limit = parental.createLimiter(2, 1000);
     assert.ok(limit('a', 0) && limit('a', 1) && !limit('a', 2) && limit('a', 1500));
     // Client matches the same way
-    assert.ok(Parental.matches(['ADULT Movies'], 'adult'));
-    assert.ok(!Parental.matches(['News'], 'adult, 18+'));
+    assert.ok(Parental.isLockedByKeywords(['ADULT Movies'], 'adult'));
+    assert.ok(!Parental.isLockedByKeywords(['News'], 'adult, 18+'));
 });
 
 test('parental routes: admin sets PIN, hash never leaks, unlock is checked and rate limited', async t => {
@@ -140,7 +142,7 @@ test('reminders fire a minute early and expire ten minutes after start', () => {
     const { due, keep } = Reminders.split(list, NOW);
     assert.deepEqual(due.map(r => r.channelId), ['b', 'c']);
     assert.deepEqual(keep.map(r => r.channelId), ['a']);
-    assert.equal(Reminders.key({ channelId: 'x', start: 1 }), 'x|1');
+    assert.equal(Reminders.reminderKey({ channelId: 'x', start: 1 }), 'x|1');
 });
 
 test('connection limits per Xtream source are read once and cached', async () => {

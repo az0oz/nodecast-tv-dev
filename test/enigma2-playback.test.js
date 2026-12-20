@@ -1,3 +1,4 @@
+const { browserSource, clientModule } = require('./helpers/client');
 process.env.ALLOW_LOCAL_MEDIA_URLS = 'true';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,15 +18,15 @@ function playerFixture(name, settings, fetcher) {
     const document = { getElementById() { return null; }, removeEventListener() {} };
     const probe = { video: 'h264', audio: 'aac', audioChannels: 2, audioCodecs: ['aac'], needsRemux: true };
     const context = { window, document, AbortController, setTimeout, clearTimeout, CustomEvent: class {},
-        PlaybackProbe: require('../public/js/components/PlaybackProbe'), CaptionTracks: require('../public/js/components/CaptionTracks'),
-        VodDuration: require('../public/js/components/VodDuration'), console: { log() {}, warn() {}, error() {} },
+        PlaybackProbe: clientModule('player/PlaybackProbe.js').PlaybackProbe, CaptionTracks: clientModule('player/CaptionTracks.js').CaptionTracks,
+        VodDuration: clientModule('player/VodDuration.js').VodDuration, console: { log() {}, warn() {}, error() {} },
         API: { settings: { get: async () => settings } },
         fetch: async (url, options) => {
             requests.push({ url, options });
             if (fetcher) return fetcher(url, options);
             return { ok: true, json: async () => url.includes('/zap') ? { success: true } : probe };
         } };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js', name === 'VideoPlayer' ? 'components/VideoPlayer.js' : 'pages/WatchPage.js'), 'utf8'), context);
+    vm.runInNewContext(browserSource(name === 'LivePlayer' ? 'player/LivePlayer.js' : 'pages/WatchPage.js'), context);
     const player = Object.create(window[name].prototype);
     const element = { classList: { add() {}, remove() {} } };
     Object.assign(player, { settings, content: { data: { program: '102' } }, video: { src: '', play: async () => {}, pause() {}, load() {}, querySelectorAll: () => [] },
@@ -35,11 +36,11 @@ function playerFixture(name, settings, fetcher) {
         playHls(url) { this.video.src = url; }, showError(message) { throw Error(message); },
         startTranscodeSession: async (url, options) => { sessions.push({ url, options }); return '/api/session/stream.m3u8'; }
     });
-    return { player, requests, sessions, context, start: () => name === 'VideoPlayer'
+    return { player, requests, sessions, context, start: () => name === 'LivePlayer'
         ? player.play({ id: 'service', program: '102' }, 'http://receiver/multi.ts') : player.loadVideo('http://receiver/multi.ts') };
 }
 
-for (const name of ['VideoPlayer', 'WatchPage']) {
+for (const name of ['LivePlayer', 'WatchPage']) {
     for (const mode of ['autoTranscode', 'forceRemux', 'default', 'forceTranscode', 'forceVideoTranscode']) {
         test(`${name} selects the requested program in ${mode} mode`, async () => {
             const f = playerFixture(name, mode === 'default' ? {} : { [mode]: true });
@@ -63,7 +64,7 @@ for (const name of ['VideoPlayer', 'WatchPage']) {
 test('Stop cancels the actual zap delay without starting playback', async () => {
     let requested;
     const request = new Promise(resolve => { requested = resolve; });
-    const f = playerFixture('VideoPlayer', { forceVideoTranscode: true }, async (url, options) => {
+    const f = playerFixture('LivePlayer', { forceVideoTranscode: true }, async (url, options) => {
         requested(options.signal);
         return { ok: true, json: async () => ({ success: true }) };
     });
@@ -79,8 +80,9 @@ test('Stop cancels the actual zap delay without starting playback', async () => 
 function navigationFixture(f) {
     Object.assign(f.context.document, { addEventListener() {}, querySelectorAll: () => [] });
     f.context.history = { pushState() {}, replaceState() {} };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/app.js'), 'utf8') + ';window.TestApp = App;', f.context);
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/pages/LivePage.js'), 'utf8'), f.context);
+    f.context.MiniPlayer = { update() {} };
+    vm.runInNewContext(browserSource('core/App.js') + ';window.TestApp = App;', f.context);
+    vm.runInNewContext(browserSource('pages/LivePage.js'), f.context);
     const app = Object.create(f.context.window.TestApp.prototype);
     app.player = f.player;
     app.channelList = { channels: [{}] };
@@ -90,7 +92,7 @@ function navigationFixture(f) {
 }
 
 test('browsing the guide and catalogs preserves Live TV playback and its session', async () => {
-    const f = playerFixture('VideoPlayer', { forceVideoTranscode: true });
+    const f = playerFixture('LivePlayer', { forceVideoTranscode: true });
     await f.start();
     let released = 0;
     f.player.playbackSessions = { stop() { released++; } };
@@ -110,7 +112,7 @@ test('browsing the guide and catalogs preserves Live TV playback and its session
 test('browsing during a zap delay lets the selected live channel start normally', async () => {
     let requested;
     const ready = new Promise(resolve => { requested = resolve; });
-    const f = playerFixture('VideoPlayer', { forceVideoTranscode: true }, async (url, options) => {
+    const f = playerFixture('LivePlayer', { forceVideoTranscode: true }, async (url, options) => {
         requested(options.signal);
         return { ok: true, json: async () => ({ success: true }) };
     });
@@ -126,7 +128,7 @@ test('browsing during a zap delay lets the selected live channel start normally'
 test('Stop cancels an in-flight zap request and releases the old session before retuning', async () => {
     let requested, released = false;
     const ready = new Promise(resolve => { requested = resolve; });
-    const f = playerFixture('VideoPlayer', { forceVideoTranscode: true }, (url, { signal }) => {
+    const f = playerFixture('LivePlayer', { forceVideoTranscode: true }, (url, { signal }) => {
         assert.equal(released, true);
         requested();
         return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(Error('Cancelled'), { name: 'AbortError' })), { once: true }));
@@ -140,7 +142,7 @@ test('Stop cancels an in-flight zap request and releases the old session before 
 });
 
 test('an older zap completing after the latest selection cannot replace its playback', async () => {
-    const f = playerFixture('VideoPlayer', { forceVideoTranscode: true });
+    const f = playerFixture('LivePlayer', { forceVideoTranscode: true });
     const releases = {};
     f.player.zapBeforeStreaming = channel => new Promise(resolve => { releases[channel.id] = resolve; });
     const old = f.player.play({ id: 'old', zapBeforeStreaming: true }, 'http://receiver/old.ts');
@@ -240,7 +242,7 @@ test('real FFmpeg probes, remuxes and transcodes only the requested MPEG-TS prog
     assert.equal(JSON.parse(output.stdout).streams.find(stream => stream.codec_type === 'video').width, 96);
 });
 
-for (const name of ['VideoPlayer', 'WatchPage']) {
+for (const name of ['LivePlayer', 'WatchPage']) {
     for (const mode of ['autoTranscode', 'forceTranscode', 'forceRemux']) {
         test(`${name} ${mode} cancels probes on Stop and replacement playback`, async () => {
             for (const replace of [false, true]) {
@@ -267,7 +269,7 @@ for (const name of ['VideoPlayer', 'WatchPage']) {
 
 test('browsing away from Live TV preserves its in-flight metadata probe and starts playback', async () => {
     let signal, finish;
-    const f = playerFixture('VideoPlayer', { forceRemux: true }, (url, options) => {
+    const f = playerFixture('LivePlayer', { forceRemux: true }, (url, options) => {
         signal = options.signal;
         return new Promise(resolve => { finish = () => resolve({ ok: true, json: async () => ({ audioCodecs: ['aac'] }) }); });
     });

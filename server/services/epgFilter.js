@@ -4,7 +4,7 @@
  * hundreds of channels; sending all of them would bloat the guide.
  */
 const { getDb } = require('../db/sqlite');
-const EpgMatch = require('../../public/js/utils/epgMatch');
+const { EpgMatch } = require('../../shared/epgMatch.js');
 
 const TTL_MS = 10 * 60 * 1000;
 const cache = new Map(); // sourceId -> { at, ids }

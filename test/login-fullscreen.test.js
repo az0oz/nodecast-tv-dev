@@ -4,23 +4,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const vm = require('node:vm');
+const { browserSource, clientFile } = require('./helpers/client');
 
 function fullscreenFixture(name) {
     const window = {}, document = { querySelector: () => player.container };
-    const helper = { exports: {} };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/components/PlayerFullscreen.js'), 'utf8'), {
-        module: helper, console: { error() {} }, document
-    });
-    const file = name === 'VideoPlayer' ? 'components/VideoPlayer.js' : 'pages/WatchPage.js';
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js', file), 'utf8'), {
-        window, document, PlayerFullscreen: helper.exports
+    const helper = { console: { error() {} }, document };
+    vm.runInNewContext(browserSource('player/PlayerFullscreen.js'), helper);
+    const file = name === 'LivePlayer' ? 'player/LivePlayer.js' : 'pages/WatchPage.js';
+    vm.runInNewContext(browserSource(file), {
+        window, document, PlayerFullscreen: helper.PlayerFullscreen
     });
     const player = Object.create(window[name].prototype);
     player.container = {}; player.video = {};
     return { player, document };
 }
 
-for (const name of ['VideoPlayer', 'WatchPage']) {
+for (const name of ['LivePlayer', 'WatchPage']) {
     test(`${name} supports standard, prefixed and native-video fullscreen without invoking disabled APIs`, async () => {
         const scenarios = [
             { doc: { fullscreenEnabled: true }, container: 'requestFullscreen', expected: 'standard' },
@@ -60,7 +59,7 @@ const browserEnabled = process.env.NODECAST_BROWSER_TESTS === '1';
 test('login prevents native GET credential leaks after missing or failed scripts and still supports setup/login',
     { skip: browserEnabled ? false : 'Browser tests enabled in CI', timeout: 45000 }, async t => {
         const { chromium } = require('playwright');
-        const source = fs.readFileSync(path.join(__dirname, '../public/login.html'), 'utf8');
+        const source = fs.readFileSync(clientFile('login.html'), 'utf8');
         const requests = [];
         let mode = 'normal', setup = true;
         const server = http.createServer((req, res) => {
@@ -147,10 +146,9 @@ test('login prevents native GET credential leaks after missing or failed scripts
 test('both real Chromium player buttons enter and exit element fullscreen',
     { skip: browserEnabled ? false : 'Browser tests enabled in CI', timeout: 30000 }, async t => {
         const { chromium } = require('playwright');
-        const scripts = ['/js/components/PlayerFullscreen.js', '/js/components/VideoPlayer.js', '/js/pages/WatchPage.js'];
-        const root = path.join(__dirname, '../public');
+        const scripts = ['/js/components/PlayerFullscreen.js', '/js/components/LivePlayer.js', '/js/pages/WatchPage.js'];
         const server = http.createServer((req, res) => {
-            if (scripts.includes(req.url)) { res.setHeader('Content-Type', 'application/javascript'); res.end(fs.readFileSync(path.join(root, req.url))); return; }
+            if (scripts.includes(req.url)) { res.setHeader('Content-Type', 'application/javascript'); res.end(browserSource(req.url)); return; }
             res.setHeader('Content-Type', 'text/html');
             res.end(`<div class="watch-video-section"><video></video><button>Fullscreen</button></div>${scripts.map(src => `<script src="${src}"></script>`).join('')}`);
         });
@@ -158,7 +156,7 @@ test('both real Chromium player buttons enter and exit element fullscreen',
         t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
         const browser = await chromium.launch({ headless: true, executablePath: process.env.NODECAST_BROWSER_EXECUTABLE || undefined });
         t.after(() => browser.close());
-        for (const name of ['VideoPlayer', 'WatchPage']) {
+        for (const name of ['LivePlayer', 'WatchPage']) {
             const page = await browser.newPage(), errors = [];
             page.on('pageerror', error => errors.push(error.message));
             await page.goto(`http://127.0.0.1:${server.address().port}`);

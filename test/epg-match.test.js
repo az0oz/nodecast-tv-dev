@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const EpgMatch = require('../public/js/utils/epgMatch');
+const { browserSource, clientModule, clientFile } = require('./helpers/client');
+const EpgMatch = clientModule('shared/epgMatch.js').EpgMatch;
 const epgFilter = require('../server/services/epgFilter');
 
 test('provider names and feed names normalize to the same key', () => {
@@ -51,7 +52,7 @@ test('server keeps only feed channels the user has', () => {
 });
 
 test('guide groups programmes per channel, sorted, and uses the shared matcher', () => {
-    const src = fs.readFileSync(path.join(__dirname, '../public/js/components/EpgGuide.js'), 'utf8');
+    const src = browserSource('components/EpgGuide.js');
     const ctx = { window: {}, document: {}, console, EpgMatch };
     vm.createContext(ctx);
     vm.runInContext(`${src}\nthis.EpgGuide = EpgGuide;`, ctx);
@@ -69,6 +70,6 @@ test('guide groups programmes per channel, sorted, and uses the shared matcher',
     assert.equal(ch.id, 'BBC.One.HD.uk');
     assert.equal(guide.programmesFor(ch).length, 1);
     assert.equal(guide.programmesFor(null).length, 0);
-    const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-    assert.ok(html.indexOf('/js/utils/epgMatch.js') < html.indexOf('/js/components/EpgGuide.js'));
+    // the guide uses the same matcher module as the server
+    assert.match(fs.readFileSync(clientFile('components/EpgGuide.js'), 'utf8'), /import \{ EpgMatch \} from '..\/..\/..\/shared\/epgMatch.js'/);
 });

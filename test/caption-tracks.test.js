@@ -1,4 +1,5 @@
 const test = require('node:test');
+const { browserSource } = require('./helpers/client');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -23,8 +24,7 @@ test('both subtitle menus select real HLS cues, discard stale tracks and preserv
         { encoding: 'utf8', timeout: 15000 });
         assert.equal(generated.status, 0, generated.stderr);
 
-        const root = path.join(__dirname, '../public');
-        const scripts = ['/js/components/CaptionTracks.js', '/js/components/HlsAudioRecovery.js', '/js/components/PlaybackProbe.js', '/js/components/PlayerFullscreen.js', '/js/components/VideoPlayer.js', '/js/pages/WatchPage.js'];
+        const scripts = ['/js/components/CaptionTracks.js', '/js/components/HlsAudioRecovery.js', '/js/components/PlaybackProbe.js', '/js/components/PlayerFullscreen.js', '/js/components/LivePlayer.js', '/js/pages/WatchPage.js'];
         const master = names => '#EXTM3U\n' + names.map(([name, extra, language = 'en'], index) =>
             `#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subs",NAME="${name}",LANGUAGE="${language}",DEFAULT=NO,AUTOSELECT=NO,${extra}URI="/sub${index}.m3u8"\n`).join('') +
             '#EXT-X-STREAM-INF:BANDWIDTH=100000,CODECS="avc1.42c00a",SUBTITLES="subs"\n/video.m3u8\n';
@@ -35,7 +35,7 @@ test('both subtitle menus select real HLS cues, discard stale tracks and preserv
             const send = (type, content) => { res.writeHead(200, { 'Content-Type': type }); res.end(content); };
             if (url.pathname === '/') return send('text/html', `<video muted></video><div id="menu"></div><div id="list"></div><div id="ui"></div><script src="/hls.js"></script>${scripts.map(src => `<script src="${src}"></script>`).join('')}`);
             if (url.pathname === '/hls.js') return send('application/javascript', fs.readFileSync(require.resolve('hls.js/dist/hls.min.js')));
-            if (scripts.includes(url.pathname)) return send('application/javascript', fs.readFileSync(path.join(root, url.pathname)));
+            if (scripts.includes(url.pathname)) return send('application/javascript', browserSource(url.pathname));
             if (url.pathname === '/master.m3u8') return send('application/vnd.apple.mpegurl', master([
                 ['English', ''], ['English', 'CHARACTERISTICS="public.accessibility.transcribes-spoken-dialog,public.accessibility.describes-music-and-sound",'],
                 ['English', 'FORCED=YES,']
@@ -59,7 +59,7 @@ test('both subtitle menus select real HLS cues, discard stale tracks and preserv
         t.after(() => browser.close());
         const base = `http://127.0.0.1:${server.address().port}`;
 
-        for (const name of ['VideoPlayer', 'WatchPage']) {
+        for (const name of ['LivePlayer', 'WatchPage']) {
             requests.length = 0;
             const page = await browser.newPage();
             page.on('pageerror', error => console.error('Browser error:', error.message));
@@ -131,7 +131,7 @@ test('both subtitle menus select real HLS cues, discard stale tracks and preserv
             await page.waitForFunction(() => window.player.hls.subtitleTrack === 0 && Array.from(window.player.video.textTracks).some(track => track.mode === 'showing' && track.cues?.length));
             assert.deepEqual(await page.locator('#list button.active').allTextContents(), ['English']);
 
-            if (name === 'VideoPlayer') {
+            if (name === 'LivePlayer') {
                 // Exercise the separate normal Live TV branch, including its automatic probe.
                 await page.evaluate(async base => {
                     const player = window.player;

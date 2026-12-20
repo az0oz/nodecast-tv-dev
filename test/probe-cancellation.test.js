@@ -1,3 +1,4 @@
+const { clientModule } = require('./helpers/client');
 process.env.ALLOW_LOCAL_MEDIA_URLS = 'true';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +10,7 @@ const { EventEmitter } = require('node:events');
 const { createRequire } = require('node:module');
 const cp = require('node:child_process');
 const express = require('express');
-const PlaybackProbe = require('../public/js/components/PlaybackProbe');
+const PlaybackProbe = clientModule('player/PlaybackProbe.js').PlaybackProbe;
 const { ProbeLeases, parseProbeLease } = require('../server/services/probeLeases');
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function until(fn) { for (let n = 0; n < 300; n++) { if (fn()) return; await delay(10); } throw Error('Fixture condition timed out'); }

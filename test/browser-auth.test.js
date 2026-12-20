@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { browserSource } = require('./helpers/client');
 
 test('browser startup uses its cookie without requiring a stored token and migrates bearer tokens once', async () => {
     for (const legacy of [false, true]) {
@@ -13,7 +14,7 @@ test('browser startup uses its cookie without requiring a stored token and migra
             document: { addEventListener() {}, querySelector: () => null },
             localStorage: { getItem: key => storage.get(key), removeItem: key => storage.delete(key) },
             fetch: async (url, options) => { requests.push({ url, options }); return { ok: true, json: async () => ({ id: 1, role: 'viewer' }) }; } });
-        vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/js/app.js'), 'utf8'), context);
+        vm.runInContext(browserSource('core/App.js'), context);
         const app = vm.runInContext('Object.create(App.prototype)', context);
         app.addLogoutButton = () => {};
         assert.equal(await app.checkAuth(), true);

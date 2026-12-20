@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const { buildTimeshiftUrl, formatStart, validateWindow } = require('../server/services/catchup');
+const { browserSource } = require('./helpers/client');
 
 const HOUR = 3600000;
 
@@ -66,7 +67,7 @@ test('catch-up route returns URLs only for archive channels', async t => {
 
 test('guide offers replay / start over only when the archive covers the programme', () => {
     const window = {};
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/components/EpgGuide.js'), 'utf8'), { window, document: {}, console });
+    vm.runInNewContext(browserSource('components/EpgGuide.js'), { window, document: {}, console });
     const { catchupMode } = window.EpgGuide;
     const now = Date.now();
     const ch = { tvArchive: true, tvArchiveDuration: 1, sourceType: 'xtream' };

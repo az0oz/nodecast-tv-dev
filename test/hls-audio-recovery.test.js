@@ -4,7 +4,8 @@ const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const HlsAudioRecovery = require('../public/js/components/HlsAudioRecovery');
+const { browserSource, clientModule } = require('./helpers/client');
+const HlsAudioRecovery = clientModule('player/HlsAudioRecovery.js').HlsAudioRecovery;
 const events = { FRAG_CHANGED: 'fragment', DESTROYING: 'destroying', MEDIA_ATTACHED: 'attached', MANIFEST_LOADING: 'manifest-loading' };
 const tick = () => new Promise(resolve => setTimeout(resolve, 10));
 
@@ -121,7 +122,7 @@ test('loading a new manifest cancels old recovery and establishes a fresh discon
     assert.deepEqual(f.hls.positions, [83.5]);
 });
 
-for (const name of ['VideoPlayer', 'WatchPage']) {
+for (const name of ['LivePlayer', 'WatchPage']) {
     test(`${name} recovers append errors on the active instance and cancels superseded errors`, async () => {
         const window = {};
         class Hls extends EventEmitter {
@@ -134,9 +135,9 @@ for (const name of ['VideoPlayer', 'WatchPage']) {
             destroy() { this.emit(events.DESTROYING); }
             recoverMediaError() { this.positions.push(this.config.startPosition); this.emit(events.MEDIA_ATTACHED); }
         }
-        const file = name === 'VideoPlayer' ? 'components/VideoPlayer.js' : 'pages/WatchPage.js';
-        vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js', file), 'utf8'), {
-            window, Hls, HlsAudioRecovery, CaptionTracks: require('../public/js/components/CaptionTracks'), console
+        const file = name === 'LivePlayer' ? 'player/LivePlayer.js' : 'pages/WatchPage.js';
+        vm.runInNewContext(browserSource(file), {
+            window, Hls, HlsAudioRecovery, CaptionTracks: clientModule('player/CaptionTracks.js').CaptionTracks, console
         });
         const player = Object.create(window[name].prototype);
         Object.assign(player, { playbackGeneration: 1, video: { currentTime: 42, paused: false,

@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const jwt = require('jsonwebtoken');
 const speakeasy = require('speakeasy');
+const { browserSource } = require('./helpers/client');
 
 async function serverFixture(t, extraEnv = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nodecast-2fa-test-'));
@@ -190,7 +191,7 @@ test('admin reset keeps the new enrollment QR visible after refreshing status', 
  const vm=require('node:vm'),nodes=new Map();
  const context={window:{},console,confirm:()=>true,alert:()=>{},document:{getElementById(id){if(!nodes.has(id))nodes.set(id,{style:{},value:''});return nodes.get(id);}},
  API:{auth:{totp:{adminReset:async()=>({qrDataUrl:'data:fixture'}),adminStatus:async()=>({totpEnabled:false})}}}};
- vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../public/js/pages/Settings.js'),'utf8'),context);
+ vm.runInNewContext(browserSource('pages/SettingsPage.js'),context);
  const Klass=Object.values(context.window).find(v=>typeof v==='function');
  await Object.create(Klass.prototype).resetUserTotp(1);
  assert.equal(nodes.get('edit-totp-reset').style.display,'block');

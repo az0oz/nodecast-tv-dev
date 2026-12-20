@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const PlayerCore = require('../public/js/components/PlayerCore');
+const { browserSource, clientModule } = require('./helpers/client');
+const PlayerCore = clientModule('player/PlayerCore.js').PlayerCore;
 
 test('quality labels and speed cycling', () => {
     assert.equal(PlayerCore.qualityLabel(2160), '4K');
@@ -34,8 +35,8 @@ test('collectStats reads video and hls.js state', () => {
 });
 
 test('players delegate PiP and quality labels to PlayerCore', () => {
-    for (const file of ['components/VideoPlayer.js', 'pages/WatchPage.js']) {
-        const src = fs.readFileSync(path.join(__dirname, '../public/js', file), 'utf8');
+    for (const file of ['player/LivePlayer.js', 'pages/WatchPage.js']) {
+        const src = browserSource(file);
         assert.match(src, /return PlayerCore\.togglePictureInPicture\(this\.video\)/, file);
         assert.match(src, /return PlayerCore\.qualityLabel\(height\)/, file);
     }
@@ -43,12 +44,12 @@ test('players delegate PiP and quality labels to PlayerCore', () => {
 
 test('channel number maps to 1-based position in the visible list', () => {
     const window = {};
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/components/VideoPlayer.js'), 'utf8'), { window, console });
-    const { VideoPlayer } = window;
+    vm.runInNewContext(browserSource('player/LivePlayer.js'), { window, console });
+    const { LivePlayer } = window;
     const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
-    assert.equal(VideoPlayer.channelForNumber(list, 1).id, 'a');
-    assert.equal(VideoPlayer.channelForNumber(list, 3).id, 'c');
-    assert.equal(VideoPlayer.channelForNumber(list, 0), null);
-    assert.equal(VideoPlayer.channelForNumber(list, 4), null);
-    assert.equal(VideoPlayer.channelForNumber(list, NaN), null);
+    assert.equal(LivePlayer.channelForNumber(list, 1).id, 'a');
+    assert.equal(LivePlayer.channelForNumber(list, 3).id, 'c');
+    assert.equal(LivePlayer.channelForNumber(list, 0), null);
+    assert.equal(LivePlayer.channelForNumber(list, 4), null);
+    assert.equal(LivePlayer.channelForNumber(list, NaN), null);
 });

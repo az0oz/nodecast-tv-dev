@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { createRequire } = require('node:module');
+const { browserSource, clientModule } = require('./helpers/client');
 
 test('probe preserves every audio track index including unknown codecs', () => {
     const filename = path.join(__dirname, '..', 'server/routes/probe.js');
@@ -21,11 +22,11 @@ test('probe preserves every audio track index including unknown codecs', () => {
 
 function playerFixture(name, settings, probe, navigator = { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', maxTouchPoints: 0 }) {
     const window = { dispatchEvent() {} };
-    const context = { window, navigator, HlsAudioRecovery: require('../public/js/components/HlsAudioRecovery'), PlaybackProbe: require('../public/js/components/PlaybackProbe'), CaptionTracks: require('../public/js/components/CaptionTracks'), VodDuration: require('../public/js/components/VodDuration'), console: { log() {}, warn() {}, error() {} },
+    const context = { window, navigator, HlsAudioRecovery: clientModule('player/HlsAudioRecovery.js').HlsAudioRecovery, PlaybackProbe: clientModule('player/PlaybackProbe.js').PlaybackProbe, CaptionTracks: clientModule('player/CaptionTracks.js').CaptionTracks, VodDuration: clientModule('player/VodDuration.js').VodDuration, console: { log() {}, warn() {}, error() {} },
         CustomEvent: class {}, document: { getElementById() { return null; } },
         API: { settings: { get: async () => settings } }, fetch: probe };
-    const file = name === 'VideoPlayer' ? 'components/VideoPlayer.js' : 'pages/WatchPage.js';
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'public/js', file), 'utf8'), context);
+    const file = name === 'LivePlayer' ? 'player/LivePlayer.js' : 'pages/WatchPage.js';
+    vm.runInNewContext(browserSource(file), context);
     const player = Object.create(window[name].prototype);
     const element = { classList: { add() {}, remove() {} } };
     Object.assign(player, { settings, video: { src: '', play: async () => {}, querySelectorAll: () => [] },
@@ -38,7 +39,7 @@ function playerFixture(name, settings, probe, navigator = { userAgent: 'Mozilla/
         showNowPlayingOverlay() {}, fetchEpgData() {}, setVolumeFromStorage() {}, showLoading() {},
         showError(message) { throw new Error(message); }
     });
-    player.start = url => name === 'VideoPlayer' ? player.play({ id: url }, url) : player.loadVideo(url);
+    player.start = url => name === 'LivePlayer' ? player.play({ id: url }, url) : player.loadVideo(url);
     player.fixtureContext = context; return player;
 }
 
@@ -47,8 +48,8 @@ for (const [device, navigator] of [
     ['iPad', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 5 }]
 ]) {
     for (const mode of ['autoTranscode', 'forceRemux']) {
-        test(`VideoPlayer ${mode} uses a copy HLS session for remux on ${device}`, async () => {
-            const player = playerFixture('VideoPlayer', { [mode]: true }, async () => ({
+        test(`LivePlayer ${mode} uses a copy HLS session for remux on ${device}`, async () => {
+            const player = playerFixture('LivePlayer', { [mode]: true }, async () => ({
                 json: async () => ({ video: 'h264', audio: 'aac', audioCodecs: ['aac'], needsRemux: true })
             }), navigator);
             const url = 'http://provider.test/live/1.ts';
@@ -62,7 +63,7 @@ for (const [device, navigator] of [
     }
 }
 
-for (const name of ['VideoPlayer', 'WatchPage']) {
+for (const name of ['LivePlayer', 'WatchPage']) {
     for (const mode of ['autoTranscode', 'forceRemux']) {
         test(`${name} ${mode} preserves probe metadata when choosing remux playback`, async () => {
             const requests = [];
@@ -120,10 +121,10 @@ for (const name of ['VideoPlayer', 'WatchPage']) {
 
 for (const mode of ['autoTranscode', 'forceRemux']) {
  test('iOS native-only HLS starts the remux session in ' + mode, async () => {
-  const player=playerFixture('VideoPlayer',{[mode]:true},async()=>({json:async()=>({video:'h264',audio:'aac',needsRemux:true})}),{userAgent:'iPhone',maxTouchPoints:5});
+  const player=playerFixture('LivePlayer',{[mode]:true},async()=>({json:async()=>({video:'h264',audio:'aac',needsRemux:true})}),{userAgent:'iPhone',maxTouchPoints:5});
   player.fixtureContext.Hls=class { static isSupported(){return false;} constructor(){throw Error('Unsupported MSE must not be constructed');} };
   player.video.canPlayType=()=> 'probably';
-  player.playHls=player.fixtureContext.window.VideoPlayer.prototype.playHls;
+  player.playHls=player.fixtureContext.window.LivePlayer.prototype.playHls;
   await player.start('http://provider/live.ts');
   assert.equal(player.video.src,'/api/session/stream.m3u8'); assert.equal(player.hls,null);
   assert.equal(player.sessions.length,1);
