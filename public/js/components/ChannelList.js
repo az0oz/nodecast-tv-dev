@@ -801,6 +801,8 @@ class ChannelList {
             tvgId: stream.epg_channel_id,
             tvgLogo: stream.stream_icon,
             groupId: `xtream_${sourceId}_${stream.category_id}`,
+            tvArchive: Number(stream.tv_archive) === 1,
+            tvArchiveDuration: Number(stream.tv_archive_duration) || 0,
             // Use string comparison to handle type mismatches (number vs string category_id)
             groupTitle: categories.find(c => String(c.category_id) === String(stream.category_id))?.category_name || 'Uncategorized',
             sourceId,

@@ -615,7 +615,7 @@ class EpgGuide {
     attachRowListeners(row) {
         // Program click handlers
         row.querySelectorAll('.epg-program').forEach(prog => {
-            prog.addEventListener('click', () => this.showProgramDetails(prog.dataset));
+            prog.addEventListener('click', () => this.showProgramDetails({ ...prog.dataset, channelId: row.dataset.channelId }));
         });
 
         const info = row.querySelector('.epg-channel-info');
@@ -893,20 +893,63 @@ class EpgGuide {
 
         title.textContent = data.title || 'Program Details';
 
+        const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const start = new Date(data.start);
         const stop = new Date(data.stop);
+        const channel = window.app?.channelList?.channels.find(c => c.id === data.channelId);
+        const mode = EpgGuide.catchupMode(channel, start.getTime(), stop.getTime());
 
         body.innerHTML = `
       <p><strong>Time:</strong> ${start.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${stop.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+      ${channel ? `<p><strong>Channel:</strong> ${esc(channel.name)}</p>` : ''}
       <p><strong>Description:</strong></p>
-      <p>${data.description || 'No description available'}</p>
+      <p>${esc(data.description) || 'No description available'}</p>
     `;
 
-        footer.innerHTML = '<button class="btn btn-secondary" id="modal-close">Close</button>';
+        const label = { replay: 'Replay', startover: 'Watch from start' }[mode];
+        footer.innerHTML = (label ? `<button class="btn btn-primary" id="modal-catchup">${label}</button>` : '')
+            + '<button class="btn btn-secondary" id="modal-close">Close</button>';
 
         modal.classList.add('active');
         document.getElementById('modal-close').onclick = () => modal.classList.remove('active');
         modal.querySelector('.modal-close').onclick = () => modal.classList.remove('active');
+        const catchupBtn = document.getElementById('modal-catchup');
+        if (catchupBtn) {
+            catchupBtn.onclick = async () => {
+                modal.classList.remove('active');
+                await this.playCatchup(channel, data.title, start.getTime(), stop.getTime());
+            };
+        }
+    }
+
+    /**
+     * 'replay' for finished programmes, 'startover' for the one on air, null otherwise.
+     */
+    static catchupMode(channel, startMs, stopMs, now = Date.now()) {
+        if (!channel?.tvArchive || channel.sourceType !== 'xtream' || startMs >= now) return null;
+        const days = channel.tvArchiveDuration || 0;
+        if (days > 0 && startMs < now - days * 86400000) return null;
+        return stopMs <= now ? 'replay' : 'startover';
+    }
+
+    async playCatchup(channel, title, startMs, stopMs) {
+        try {
+            const { url } = await API.request('GET',
+                `/catchup/${channel.sourceId}/${encodeURIComponent(channel.streamId)}?start=${startMs}&end=${stopMs}`);
+            window.app.navigateTo('watch');
+            window.app.pages.watch.play({
+                id: `catchup:${channel.sourceId}:${channel.streamId}:${startMs}`,
+                type: 'catchup',
+                title: title || channel.name,
+                subtitle: `${channel.name} · ${new Date(startMs).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}`,
+                poster: channel.tvgLogo,
+                sourceId: channel.sourceId,
+                containerExtension: 'ts'
+            }, url);
+        } catch (err) {
+            console.error('[EPG] Catch-up failed:', err);
+            alert(`Catch-up unavailable: ${err.message}`);
+        }
     }
 
     /**

@@ -1435,6 +1435,7 @@ class WatchPage {
 
     async saveProgress() {
         if (!this.content || !this.video || !this.video.src || this.video.paused) return;
+        if (this.content.type === 'catchup') return; // archive replays are not resumable library items
 
         const progress = Math.floor(this.getCurrentPlaybackTime());
         const duration = Math.floor(this.getPlaybackDuration());
