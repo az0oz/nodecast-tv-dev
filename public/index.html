@@ -12,7 +12,7 @@
   <title>nodecast-tv | IPTV Player</title>
   <meta name="description" content="Stream live TV, movies, and series with EPG support">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="css/main.css?v=2.2.7">
+  <link rel="stylesheet" href="css/main.css?v=3.2.7">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@800&display=swap"
@@ -334,9 +334,11 @@
               <input type="text" id="epg-search" placeholder="Search channels..." class="search-input">
               <button type="button" class="search-clear" title="Clear search">&times;</button>
             </div>
-            <button id="guide-prev" class="btn btn-ghost">&larr; Earlier</button>
-            <span id="guide-date" class="guide-date">Today</span>
-            <button id="guide-next" class="btn btn-ghost">Later &rarr;</button>
+            <div class="guide-nav" role="group" aria-label="Guide day">
+              <button id="guide-prev" class="btn btn-ghost">&larr; Earlier</button>
+              <span id="guide-date" class="guide-date">Today</span>
+              <button id="guide-next" class="btn btn-ghost">Later &rarr;</button>
+            </div>
           </div>
         </div>
         <div id="epg-grid" class="epg-grid">
@@ -463,10 +465,14 @@
             </div>
 
             <div class="source-section">
-              <h3>EPG Data Settings</h3>
+              <div class="section-header">
+                <h3>EPG Data Settings</h3>
+              </div>
               <div class="setting-item">
-                <label for="epg-refresh-interval">Auto-refresh EPG data every:</label>
-                <select id="epg-refresh-interval" class="form-input">
+                <div class="setting-info">
+                  <label class="setting-label" for="epg-refresh-interval">Auto-refresh EPG data</label>
+                </div>
+                <select id="epg-refresh-interval" class="setting-control">
                   <option value="1">1 hour</option>
                   <option value="2">2 hours</option>
                   <option value="4">4 hours</option>
@@ -476,7 +482,9 @@
                 </select>
               </div>
               <div class="setting-item">
-                <span class="setting-label">Last Refreshed:</span>
+                <div class="setting-info">
+                  <span class="setting-label">Last refreshed</span>
+                </div>
                 <span id="epg-last-refreshed" class="hint">Never</span>
               </div>
               <p class="hint">Use the <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -506,8 +514,10 @@
             <div class="settings-section">
               <h3>Now Playing Overlay</h3>
               <div class="setting-item">
-                <label for="setting-overlay-duration">Display Duration (seconds)</label>
-                <input type="number" id="setting-overlay-duration" class="form-input setting-number" min="1" max="30"
+                <div class="setting-info">
+                  <label class="setting-label" for="setting-overlay-duration">Display duration (seconds)</label>
+                </div>
+                <input type="number" id="setting-overlay-duration" class="setting-control" min="1" max="30"
                   value="5">
               </div>
             </div>
@@ -1185,7 +1195,7 @@
 
   <!-- JavaScript -->
   <script src="/js/icons.js"></script>
-  <script src="/js/api.js?v=auth-3"></script>
+  <script src="/js/api.js?v=auth-3-1"></script>
   <script src="/js/components/PlaybackSessions.js?v=1"></script>
   <script src="/js/components/VodDuration.js?v=1"></script>
   <script src="/js/components/CaptionTracks.js?v=4"></script>
@@ -1204,14 +1214,14 @@
   <script src="/js/pages/MoviesPage.js?v=4"></script>
   <script src="/js/pages/SeriesPage.js?v=1"></script>
   <script src="/js/pages/Settings.js?v=4"></script>
-  <script src="/js/pages/MultiviewPage.js?v=2"></script>
+  <script src="/js/pages/MultiviewPage.js?v=4"></script>
   <script src="/js/pages/WatchPage.js?v=12"></script>
-  <script src="/js/components/GlobalSearch.js?v=1"></script>
-  <script src="/js/components/Appearance.js?v=2"></script>
+  <script src="/js/components/GlobalSearch.js?v=2"></script>
+  <script src="/js/components/Appearance.js?v=3"></script>
   <script src="/js/components/MiniPlayer.js?v=1"></script>
   <script src="/js/components/MetadataEnhancer.js?v=1"></script>
   <script src="/js/components/CastControl.js?v=1"></script>
-  <script src="/js/components/Parental.js?v=1"></script>
+  <script src="/js/components/Parental.js?v=2"></script>
   <script src="/js/components/Reminders.js?v=1"></script>
   <script src="/js/app.js?v=13"></script>
 

@@ -53,7 +53,7 @@ const Parental = {
             const body = document.getElementById('modal-body');
             body.innerHTML = `
                 <p>This is locked. Enter the PIN to watch.</p>
-                <input class="input" id="parental-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" style="width:160px;letter-spacing:4px">
+                <input class="form-input parental-pin-input" id="parental-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
                 <p class="hint" id="parental-error"></p>`;
             document.getElementById('modal-footer').innerHTML = '<button class="btn btn-secondary" id="parental-cancel">Cancel</button><button class="btn btn-primary" id="parental-ok">Unlock</button>';
             modal.classList.add('active');
@@ -96,16 +96,18 @@ const Parental = {
                     <span class="setting-label">PIN</span>
                     <span class="setting-hint" id="parental-status">${Parental.state.enabled ? 'On' : 'Off'} · 4-8 digits</span>
                 </div>
-                <input class="input" type="password" inputmode="numeric" id="parental-new-pin" maxlength="8" autocomplete="off" placeholder="${Parental.state.enabled ? 'Change PIN' : 'Set PIN'}" style="width:130px">
-                <button class="btn btn-sm btn-secondary" id="parental-save-pin">Save</button>
-                <button class="btn btn-sm btn-ghost" id="parental-disable"${Parental.state.enabled ? '' : ' hidden'}>Turn off</button>
+                <div class="setting-actions">
+                    <input class="setting-control setting-control-narrow" type="password" inputmode="numeric" id="parental-new-pin" maxlength="8" autocomplete="off" placeholder="${Parental.state.enabled ? 'Change PIN' : 'Set PIN'}">
+                    <button class="btn btn-secondary setting-btn" id="parental-save-pin">Save</button>
+                    <button class="btn btn-secondary setting-btn" id="parental-disable"${Parental.state.enabled ? '' : ' hidden'}>Turn off</button>
+                </div>
             </div>
             <div class="setting-item">
                 <div class="setting-info">
                     <span class="setting-label">Locked keywords</span>
                     <span class="setting-hint">Comma-separated. Matches channel, movie, series and category names</span>
                 </div>
-                <input class="input" id="parental-keywords" value="${esc(Parental.state.keywords)}" style="width:260px">
+                <input class="setting-control" id="parental-keywords" value="${esc(Parental.state.keywords)}">
             </div>`;
         anchor.parentElement.insertBefore(section, anchor.nextSibling);
         const update = async (body) => {

@@ -40,11 +40,11 @@ const Appearance = {
             <h3>Appearance &amp; Player</h3>
             <div class="setting-item">
                 <div class="setting-info"><span class="setting-label">Theme</span></div>
-                <select class="input" id="setting-theme">${Appearance.options(Appearance.THEMES, settings.theme)}</select>
+                <select class="setting-control" id="setting-theme">${Appearance.options(Appearance.THEMES, settings.theme)}</select>
             </div>
             <div class="setting-item">
                 <div class="setting-info"><span class="setting-label">Accent colour</span></div>
-                <select class="input" id="setting-accent">${Appearance.options(Appearance.ACCENTS, settings.accentColor)}</select>
+                <select class="setting-control" id="setting-accent">${Appearance.options(Appearance.ACCENTS, settings.accentColor)}</select>
             </div>
             <div class="setting-item">
                 <label class="setting-toggle">
@@ -61,14 +61,14 @@ const Appearance = {
                     <span class="setting-label">Skip Intro length (seconds)</span>
                     <span class="setting-hint">0 hides the Skip Intro button on episodes</span>
                 </div>
-                <input class="input" type="number" id="setting-skip-intro" min="0" max="600" step="5" value="${Number(settings.skipIntroSeconds) || 0}" style="width:90px">
+                <input class="setting-control" type="number" id="setting-skip-intro" min="0" max="600" step="5" value="${Number(settings.skipIntroSeconds) || 0}">
             </div>${'tmdbApiKey' in settings ? `
             <div class="setting-item">
                 <div class="setting-info">
                     <span class="setting-label">TMDB API key (admin)</span>
                     <span class="setting-hint">Adds backdrops, plots, cast and trailers. Free key at themoviedb.org → Settings → API</span>
                 </div>
-                <input class="input" type="password" id="setting-tmdb-key" autocomplete="off" placeholder="${settings.tmdbConfigured ? 'Configured' : 'Not set'}" style="width:220px">
+                <input class="setting-control" type="password" id="setting-tmdb-key" autocomplete="off" placeholder="${settings.tmdbConfigured ? 'Configured' : 'Not set'}">
             </div>` : ''}`;
         anchor.parentElement.insertBefore(section, anchor);
 
