@@ -15,6 +15,7 @@
         "bcryptjs": "^3.0.3",
         "better-sqlite3": "^12.5.0",
         "chromecasts": "^1.10.2",
+        "compression": "^1.8.2",
         "dlnacasts": "^0.1.0",
         "dotenv": "^17.2.3",
         "express": "^4.18.2",

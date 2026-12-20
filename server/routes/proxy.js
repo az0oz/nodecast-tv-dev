@@ -13,6 +13,8 @@ const { getDb } = require('../db/sqlite'); // Import SQLite
 const xtreamApi = require('../services/xtreamApi');
 const epgParser = require('../services/epgParser');
 const cache = require('../services/cache');
+const compression = require('compression');
+const epgFilter = require('../services/epgFilter');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -323,7 +325,7 @@ router.get('/m3u/:sourceId', async (req, res) => {
 });
 
 // EPG
-router.get('/epg/:sourceId', async (req, res) => {
+router.get('/epg/:sourceId', compression(), async (req, res) => {
     try {
         const sourceId = parseInt(req.params.sourceId);
         const db = getDb();
@@ -341,7 +343,16 @@ router.get('/epg/:sourceId', async (req, res) => {
         `;
         const params = [sourceId, windowStart, windowEnd];
 
-        const programs = db.prepare(programsQuery).all(...params);
+        let programs = db.prepare(programsQuery).all(...params);
+
+        // External EPG feeds: keep only channels the user has (by guide ID or normalized name)
+        const source = await sources.getById(sourceId);
+        let keep = null;
+        if (source?.type === 'epg') {
+            const enabled = (await sources.getAll()).filter(s => s.enabled && s.type !== 'epg').map(s => s.id);
+            keep = epgFilter.getMatchedIds(sourceId, enabled);
+            programs = programs.filter(p => keep.has(p.channelId));
+        }
 
         const formattedPrograms = programs.map(p => ({
             channelId: p.channelId,
@@ -364,7 +375,7 @@ router.get('/epg/:sourceId', async (req, res) => {
         `).all(sourceId);
 
         if (storedChannels.length > 0) {
-            epgChannels = storedChannels;
+            epgChannels = keep ? storedChannels.filter(ch => keep.has(ch.id)) : storedChannels;
         } else {
             // Fallback: Build from unique channelIds in programmes (Legacy behavior)
             const uniqueChannelIds = [...new Set(programs.map(p => p.channelId))];

@@ -987,14 +987,13 @@ class VideoPlayer {
 
                 if (currentProgram) {
                     // Find upcoming programs from the guide's data
-                    const epgChannel = epgGuide.channelMap?.get(channel.tvgId) ||
-                        epgGuide.channelMap?.get(channel.name?.toLowerCase());
+                    const epgChannel = epgGuide.findEpgChannel(channel.tvgId, channel.name);
 
                     let upcoming = [];
                     if (epgChannel) {
                         const now = Date.now();
-                        upcoming = epgGuide.programmes
-                            .filter(p => p.channelId === epgChannel.id && new Date(p.start).getTime() > now)
+                        upcoming = epgGuide.programmesFor(epgChannel)
+                            .filter(p => new Date(p.start).getTime() > now)
                             .slice(0, 5)
                             .map(p => ({
                                 title: p.title,

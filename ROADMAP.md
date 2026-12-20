@@ -2,7 +2,7 @@
 
 Principle: reuse proven open-source tools before building. Multi-source merging, EPG matching and failover can be delegated to [Dispatcharr](https://dispatcharr.github.io/Dispatcharr-Docs) placed in front of providers.
 
-Tests: `npm test` (169 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
+Tests: `npm test` (173 tests) · coverage: `npm run test:coverage`. New server code is 87–100% line-covered; browser components are covered for their logic and checked by hand in the browser.
 
 ## Phase 1 — Foundations
 - [x] Remove duplicate/dead routes in `server/routes/proxy.js`
@@ -33,5 +33,5 @@ Tests: `npm test` (169 tests) · coverage: `npm run test:coverage`. New server c
 
 ## Known limits of the current providers
 - Neither provider offers catch-up (`tv_archive` = 0) — Replay buttons stay hidden.
-- Both providers' XMLTV feeds are empty — add an external EPG source (e.g. iptv-org/epg, epgshare01) for guide data and reminders.
+- Both providers' XMLTV feeds are empty — solved with epgshare01 feeds (Middle East, beIN, UK, USA, France) matched by normalized channel name (~3.5k channels with guide data). Add more country feeds in Settings → EPG Sources.
 - Each account allows 1 connection — Multiview needs one tile per source, or more connections.

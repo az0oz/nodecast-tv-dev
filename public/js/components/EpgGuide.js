@@ -256,10 +256,42 @@ class EpgGuide {
                 this.channelMap.set(ch.name.toLowerCase(), ch);
             }
         });
+        // ID, exact name, then normalized name ("UK: BBC One FHD" = "BBC.One.HD.uk")
+        this.programmesByChannel = EpgGuide.groupProgrammes(this.programmes);
+        // Skip guide channels without programmes (providers list IDs with empty guides),
+        // so they can't shadow a feed that has data for the same channel
+        this.epgIndex = EpgMatch.buildIndex(this.channels.filter(ch => this.programmesByChannel.has(ch.id)));
 
         // Load favorites
         const favs = await API.favorites.getAll();
         this.favorites = new Set(favs.map(f => `${f.source_id}:${f.item_id}`));
+    }
+
+    /** Guide channel for a playlist channel (ID, exact name, then normalized name). */
+    findEpgChannel(tvgId, channelName) {
+        if (!this.epgIndex && this.channels?.length) {
+            if (!this.programmesByChannel) this.programmesByChannel = EpgGuide.groupProgrammes(this.programmes);
+            this.epgIndex = EpgMatch.buildIndex(this.channels.filter(ch => this.programmesByChannel.has(ch.id)));
+        }
+        return EpgMatch.find(this.epgIndex, tvgId, channelName);
+    }
+
+    /** Programmes of one guide channel, sorted by start. */
+    programmesFor(epgChannel) {
+        if (!epgChannel) return [];
+        if (!this.programmesByChannel) this.programmesByChannel = EpgGuide.groupProgrammes(this.programmes);
+        return this.programmesByChannel.get(epgChannel.id) || [];
+    }
+
+    /** channelId -> programmes sorted by start. Pure. */
+    static groupProgrammes(programmes) {
+        const map = new Map();
+        for (const p of programmes || []) {
+            if (!map.has(p.channelId)) map.set(p.channelId, []);
+            map.get(p.channelId).push(p);
+        }
+        for (const list of map.values()) list.sort((a, b) => new Date(a.start) - new Date(b.start));
+        return map;
     }
 
     /**
@@ -272,26 +304,14 @@ class EpgGuide {
         if (!this.programmes || this.programmes.length === 0) return null;
 
         // Find EPG channel using fast map lookup
-        let epgChannel = null;
-        if (tvgId && this.channelMap && this.channelMap.has(tvgId)) {
-            epgChannel = this.channelMap.get(tvgId);
-        } else if (channelName && this.channelMap) {
-            epgChannel = this.channelMap.get(channelName.toLowerCase());
-        } else {
-            // Fallback to slow search if map fails or not built yet
-            epgChannel = this.channels.find(epg =>
-                (tvgId && epg.id === tvgId) || epg.name === channelName
-            );
-        }
-
+        const epgChannel = this.findEpgChannel(tvgId, channelName);
         if (!epgChannel) return null;
 
         const now = new Date();
         const nowTime = now.getTime();
 
         // Filter programs for this channel
-        const current = this.programmes.find(p => {
-            if (p.channelId !== epgChannel.id) return false;
+        const current = this.programmesFor(epgChannel).find(p => {
             const start = new Date(p.start).getTime();
             const stop = new Date(p.stop).getTime();
             return nowTime >= start && nowTime < stop;
@@ -370,9 +390,7 @@ class EpgGuide {
         // Match ALL playable channels with optional EPG data
         const allChannels = playableChannels.map(sourceChannel => {
             // Try to find matching EPG channel by tvgId or name
-            const epgChannel = this.channels.find(epg =>
-                epg.id === sourceChannel.tvgId || epg.name === sourceChannel.name
-            );
+            const epgChannel = this.findEpgChannel(sourceChannel.tvgId, sourceChannel.name);
             return { epgChannel, sourceChannel };
         });
 
@@ -564,8 +582,7 @@ class EpgGuide {
         // Get programs if EPG data exists
         let channelProgrammes = [];
         if (epgChannel) {
-            channelProgrammes = this.programmes
-                .filter(p => p.channelId === epgChannel.id)
+            channelProgrammes = this.programmesFor(epgChannel)
                 .filter(p => {
                     const start = new Date(p.start);
                     const stop = new Date(p.stop);
