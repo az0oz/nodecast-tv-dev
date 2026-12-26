@@ -13,6 +13,8 @@ import { PlayerCore } from '../player/PlayerCore.js';
 import { PlayerFullscreen } from '../player/PlayerFullscreen.js';
 import { VodDuration } from '../player/VodDuration.js';
 import { t } from '../core/i18n.js';
+import { escapeHtml } from '../utils/html.js';
+import { proxiedImageUrl } from '../utils/imageUrl.js';
 import { episodeCode, episodeName, episodeShort, localizeSubtitle } from '../utils/episodes.js';
 
 export class WatchPage {
@@ -265,7 +267,9 @@ export class WatchPage {
         this.currentEpisode = content.currentEpisode || null;
         this.resumeTime = content.resumeTime || 0;
         this.containerExtension = content.containerExtension || 'mp4';
-        this.returnPage = content.type === 'movie' ? 'movies' : 'series';
+        // Back returns to where this was opened from (Home, Guide, search...)
+        const from = this.app.currentPage === 'watch' ? this.app.previousPage : this.app.currentPage;
+        this.returnPage = from && from !== 'watch' ? from : content.type === 'movie' ? 'movies' : 'series';
 
         // Stop any Live TV playback before starting movie/series
         this.app?.player?.stop?.();
@@ -275,7 +279,7 @@ export class WatchPage {
         this.nextEpisodeDismissed = false;
 
         // Navigate to watch page
-        this.app.navigateTo('watch', true);
+        this.app.navigateTo('watch');
 
         // Scroll to top
         document.getElementById('page-watch')?.scrollTo(0, 0);
@@ -300,7 +304,7 @@ export class WatchPage {
         if (content.type === 'movie') {
             this.episodesSection?.classList.add('hidden');
             this.recommendedSection?.classList.remove('hidden');
-            await this.loadRecommended(content.sourceId, content.categoryId);
+            this.loadRecommended(content.sourceId, content.categoryId);
         } else {
             this.recommendedSection?.classList.add('hidden');
             this.episodesSection?.classList.remove('hidden');
@@ -309,6 +313,7 @@ export class WatchPage {
 
         // Check favorite status
         await this.checkFavorite();
+        if (this.playbackGeneration !== generation) return;
         // Show overlay initially
         this.showOverlay();
 
@@ -647,7 +652,9 @@ export class WatchPage {
                     this.playHls(`/api/proxy/stream?url=${encodeURIComponent(this.currentUrl)}`);
                 } else {
                     this.hls.destroy();
+                    this.hls = null;
                     this.stopTranscodeSession();
+                    this.showPlaybackError();
                 }
             }
         });
@@ -776,42 +783,9 @@ export class WatchPage {
      * Copy current stream URL to clipboard
      */
     copyStreamUrl() {
-        if (!this.currentUrl) {
-            console.warn('[WatchPage] No stream URL to copy');
-            return;
-        }
-
-        let streamUrl = this.currentUrl;
-
-        // If it's a relative URL, make it absolute
-        if (streamUrl.startsWith('/')) {
-            streamUrl = window.location.origin + streamUrl;
-        }
-
-        const showPromptFallback = () => {
-            prompt(t('copy_this_url'), streamUrl);
-        };
-
-        // navigator.clipboard is only available in secure contexts (HTTPS/localhost)
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(streamUrl).then(() => {
-                // Show brief feedback
-                const btn = document.getElementById('watch-copy-url');
-                if (btn) {
-                    btn.textContent = t('copied');
-                    setTimeout(() => {
-                        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> Copy Stream URL`;
-                    }, 1500);
-                }
-                console.log('[WatchPage] Stream URL copied:', streamUrl);
-            }).catch(() => {
-                showPromptFallback();
-            });
-        } else {
-            // Fallback for insecure contexts (HTTP)
-            showPromptFallback();
-        }
+        PlayerCore.copyStreamUrl(this.currentUrl, document.getElementById('watch-copy-url'));
     }
+
 
     // === UI Updates ===
 
@@ -848,7 +822,7 @@ export class WatchPage {
         // Show "Up Next" panel early for series (like streaming services do during credits)
         // Only show if auto-play next episode is enabled
         const autoPlayEnabled = this.app?.player?.settings?.autoPlayNextEpisode;
-        if (autoPlayEnabled && this.contentType === 'series' && this.seriesInfo && !this.nextEpisodeShowing && !this.nextEpisodeDismissed) {
+        if (autoPlayEnabled && this.isEpisode && this.seriesInfo && !this.nextEpisodeShowing && !this.nextEpisodeDismissed) {
             const duration = this.getPlaybackDuration();
             const currentTime = this.getCurrentPlaybackTime();
 
@@ -912,12 +886,13 @@ export class WatchPage {
         // Keep overlay visible when paused
         this.showOverlay();
         clearTimeout(this.overlayTimeout);
+        this.saveProgress({ paused: true });
     }
 
     onEnded() {
         // For series, show next episode panel if not already showing and auto-play is enabled
         const autoPlayEnabled = this.app?.player?.settings?.autoPlayNextEpisode;
-        if (autoPlayEnabled && this.contentType === 'series' && this.seriesInfo && !this.nextEpisodeShowing) {
+        if (autoPlayEnabled && this.isEpisode && this.seriesInfo && !this.nextEpisodeShowing && !this.nextEpisodeDismissed) {
             const nextEp = this.getNextEpisode();
             if (nextEp) {
                 this.nextEpisodeShowing = true;
@@ -931,7 +906,15 @@ export class WatchPage {
         const error = this.video?.error;
         if (error && error.code) {
             console.error('[WatchPage] Video error:', error.code, error.message);
+            // hls.js recovers by itself; stop() clears the source, which also reports an error
+            if (!this.hls && this.video.getAttribute('src')) this.showPlaybackError();
         }
+    }
+
+    showPlaybackError() {
+        this.hideLoading();
+        this.updateTranscodeStatus('error', t('unable_to_start_playback'));
+        this.showOverlay();
     }
 
     updateVolumeUI() {
@@ -1019,7 +1002,8 @@ export class WatchPage {
         if (!watchPage?.classList.contains('active')) return;
 
         // Don't handle if typing in input
-        if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) && e.target.type !== 'range') return;
+        if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal.active')) return;
 
         switch (e.key) {
             case ' ':
@@ -1152,7 +1136,9 @@ export class WatchPage {
         }
 
         try {
+            const content = this.content;
             const movies = await API.proxy.xtream.vodStreams(sourceId, categoryId);
+            if (this.content !== content) return; // something else is playing now
             if (!movies || movies.length === 0) {
                 this.recommendedSection?.classList.add('hidden');
                 return;
@@ -1160,7 +1146,7 @@ export class WatchPage {
 
             // Filter out current movie, take first 12
             const filtered = movies
-                .filter(m => m.stream_id !== this.content?.id)
+                .filter(m => String(m.stream_id) !== String(this.content?.id))
                 .slice(0, 12);
 
             this.renderRecommendedGrid(filtered, sourceId);
@@ -1172,13 +1158,14 @@ export class WatchPage {
 
     renderRecommendedGrid(movies, sourceId) {
         if (!this.recommendedGrid) return;
+        this.recommended = movies;
 
         this.recommendedGrid.innerHTML = movies.map(movie => `
-            <div class="watch-recommended-card" data-id="${movie.stream_id}" data-source="${sourceId}">
-                <img src="${movie.stream_icon || movie.cover || '/img/placeholder.png'}" 
-                     alt="${movie.name}" 
+            <div class="watch-recommended-card" data-id="${escapeHtml(movie.stream_id)}" data-source="${sourceId}">
+                <img src="${escapeHtml(proxiedImageUrl(movie.stream_icon || movie.cover))}" 
+                     alt="${escapeHtml(movie.name)}" 
                      onerror="this.onerror=null;this.src='/img/placeholder.png'" loading="lazy">
-                <p>${movie.name}</p>
+                <p>${escapeHtml(movie.name)}</p>
             </div>
         `).join('');
 
@@ -1190,9 +1177,7 @@ export class WatchPage {
 
     async playRecommendedMovie(streamId, sourceId) {
         try {
-            // Fetch movie details
-            const movies = await API.proxy.xtream.vodStreams(sourceId);
-            const movie = movies?.find(m => m.stream_id == streamId);
+            const movie = this.recommended?.find(m => String(m.stream_id) === String(streamId));
 
             if (!movie) return;
 
@@ -1210,6 +1195,7 @@ export class WatchPage {
                     rating: movie.rating,
                     sourceId: sourceId,
                     categoryId: movie.category_id,
+                    containerExtension: container,
                     duration: VodDuration.fromContent(movie)
                 }, result.url);
             }
@@ -1236,7 +1222,7 @@ export class WatchPage {
                             <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                         </svg>
                         <span class="watch-season-name">${t('season_seasonnum', { seasonNum })}</span>
-                        <span class="watch-season-count">${episodes.length} episodes</span>
+                        <span class="watch-season-count">${t('episodes_total', { n: episodes.length })}</span>
                     </div>
                     <div class="watch-episode-list">
                         ${episodes.map(ep => {
@@ -1244,13 +1230,13 @@ export class WatchPage {
                     parseInt(ep.episode_num) === parseInt(this.currentEpisode);
                 return `
                                 <div class="watch-episode-item ${isActive ? 'active' : ''}" 
-                                     data-episode-id="${ep.id}" 
+                                     data-episode-id="${escapeHtml(ep.id)}" 
                                      data-season="${seasonNum}"
-                                     data-episode="${ep.episode_num}"
-                                     data-container="${ep.container_extension || 'mp4'}">
+                                     data-episode="${escapeHtml(ep.episode_num)}"
+                                     data-container="${escapeHtml(ep.container_extension || 'mp4')}">
                                     <span class="watch-episode-num">${episodeShort(ep.episode_num)}</span>
-                                    <span class="watch-episode-title">${ep.title || episodeName(ep.episode_num)}</span>
-                                    <span class="watch-episode-duration">${ep.duration || ''}</span>
+                                    <span class="watch-episode-title">${escapeHtml(ep.title || episodeName(ep.episode_num))}</span>
+                                    <span class="watch-episode-duration">${escapeHtml(ep.duration)}</span>
                                 </div>
                             `;
             }).join('')}
@@ -1283,7 +1269,7 @@ export class WatchPage {
             const result = await API.proxy.xtream.getStreamUrl(this.content.sourceId, episodeId, 'series', container);
 
             if (result?.url) {
-                const episodeTitle = episodeEl.querySelector('.watch-episode-title')?.textContent || episodeName(episodeNum);
+                const episodeTitle = episode?.title || `Episode ${episodeNum}`;
 
                 this.play({
                     type: 'series',
@@ -1299,6 +1285,7 @@ export class WatchPage {
                     seriesInfo: this.seriesInfo,
                     currentSeason: seasonNum,
                     currentEpisode: episodeNum,
+                    containerExtension: container,
                     duration: VodDuration.fromContent(episode || {})
                 }, result.url);
             }
@@ -1308,6 +1295,11 @@ export class WatchPage {
     }
 
     // === Next Episode ===
+
+    /** Episodes opened from Series are 'series', those resumed from Home 'episode'. */
+    get isEpisode() {
+        return this.contentType === 'series' || this.contentType === 'episode';
+    }
 
     getNextEpisode() {
         if (!this.seriesInfo?.episodes || !this.currentSeason || !this.currentEpisode) return null;
@@ -1366,7 +1358,8 @@ export class WatchPage {
 
     async playNextEpisode() {
         // Save next episode data BEFORE canceling (cancel clears the data)
-        const nextEp = this.nextEpisodePanel?.nextEpisodeData;
+        // (media keys skip ahead without the panel)
+        const nextEp = this.nextEpisodePanel?.nextEpisodeData || this.getNextEpisode();
 
         this.cancelNextEpisode();
 
@@ -1391,6 +1384,7 @@ export class WatchPage {
                     seriesInfo: this.seriesInfo,
                     currentSeason: nextEp.seasonNum,
                     currentEpisode: nextEp.episode_num,
+                    containerExtension: container,
                     duration: VodDuration.fromContent(nextEp)
                 }, result.url);
             }
@@ -1416,8 +1410,8 @@ export class WatchPage {
         this.cancelNextEpisode();
 
         // Navigate to the page we came from (stored in returnPage)
-        // We don't use history.back() because we used replaceHistory when navigating here
-        this.app.navigateTo(this.returnPage || 'movies');
+        // Replaces the player in the browser history, so Back doesn't return to a stopped player
+        this.app.navigateTo(this.returnPage || 'movies', true);
     }
 
     show() {
@@ -1445,14 +1439,15 @@ export class WatchPage {
         }
     }
 
-    async saveProgress() {
-        if (!this.content || !this.video || !this.video.src || this.video.paused) return;
+    async saveProgress({ paused = false } = {}) {
+        if (!this.content || !this.video || !this.video.src || (this.video.paused && !paused)) return;
         if (this.content.type === 'catchup') return; // archive replays are not resumable library items
 
         const progress = Math.floor(this.getCurrentPlaybackTime());
         const duration = Math.floor(this.getPlaybackDuration());
 
-        if (isNaN(progress) || isNaN(duration) || duration <= 0) return;
+        // progress 0: nothing watched yet, don't overwrite the saved position
+        if (isNaN(progress) || isNaN(duration) || duration <= 0 || progress <= 0) return;
 
         try {
             const data = {

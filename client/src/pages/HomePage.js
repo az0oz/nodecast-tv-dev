@@ -5,13 +5,13 @@
 
 import { API } from '../core/api.js';
 import { t } from '../core/i18n.js';
+import { escapeHtml } from '../utils/html.js';
 import { localizeSubtitle } from '../utils/episodes.js';
 
 export class HomePage {
     constructor(app) {
         this.app = app;
         this.container = null; // Will be set in renderLayout
-        this.isLoading = false;
     }
 
     async init() {
@@ -195,29 +195,16 @@ export class HomePage {
 
 
     async loadDashboardData() {
-        if (this.isLoading) return;
-        this.isLoading = true;
-
-        try {
-            // 0. Load Favorite Channels (first section)
-            await this.renderFavoriteChannels();
-
-            // 1. Load Watch History
-            const history = await API.request('GET', '/history?limit=12');
-            if (history && Array.isArray(history)) {
-                this.renderHistory(history);
-            }
-
-            // 2. Load Recent Items
-            this.renderRecentMovies();
-            this.renderRecentMovies('top-movies-list', '&minRating=7&limit=20');
-            this.renderRecentSeries();
-
-        } catch (err) {
-            console.error('[Dashboard] Error loading data:', err);
-        } finally {
-            this.isLoading = false;
-        }
+        // Every row loads on its own: favourites wait for the whole channel list, the others don't
+        await Promise.all([
+            this.renderFavoriteChannels(),
+            API.request('GET', '/history?limit=12')
+                .then(history => { if (Array.isArray(history)) this.renderHistory(history); })
+                .catch(err => console.error('[Dashboard] Error loading history:', err)),
+            this.renderRecentMovies(),
+            this.renderRecentMovies('top-movies-list', '&minRating=7&limit=20'),
+            this.renderRecentSeries()
+        ]);
     }
 
     async renderFavoriteChannels() {
@@ -236,10 +223,7 @@ export class HomePage {
 
             // Ensure channel list is loaded to resolve channel details
             const channelList = this.app.channelList;
-            if (!channelList.channels || channelList.channels.length === 0) {
-                await channelList.loadSources();
-                await channelList.loadChannels();
-            }
+            await channelList.ensureLoaded();
 
             // Match favorites to channel data
             const channels = [];
@@ -283,10 +267,10 @@ export class HomePage {
     createChannelTile(channel) {
         const logo = channel.tvgLogo || '/img/placeholder.png';
         const logoUrl = logo.startsWith('http') ? `/api/proxy/image?url=${encodeURIComponent(logo)}` : logo;
-        const name = channel.name || t('unknown');
+        const name = escapeHtml(channel.name || t('unknown'));
 
         return `
-            <div class="channel-tile" data-channel-id="${channel.id}" data-source-id="${channel.sourceId}">
+            <div class="channel-tile" data-channel-id="${escapeHtml(channel.id)}" data-source-id="${channel.sourceId}">
                 <div class="tile-logo">
                     <img src="${logoUrl}" alt="${name}" loading="lazy" onerror="this.onerror=null;this.src='/img/placeholder.png'">
                 </div>
@@ -335,20 +319,9 @@ export class HomePage {
         list.innerHTML = items.map(item => this.createCard(item)).join('');
 
         // Attach click listeners
-        list.querySelectorAll('.dashboard-card').forEach(card => {
-            card.addEventListener('click', () => {
-                const id = card.dataset.id;
-                const item = items.find(i => i.item_id === id);
-                if (item) {
-                    const type = item.item_type || item.type;
-
-                    // IF it's a series, checking details is better than blind resume
-                    // BUT for "Continue Watching", we ideally want to resume
-
-                    // Prioritize playing directly for resume tiles
-                    this.playItem(item, true); // true for resume
-                }
-            });
+        // (by position: two sources can use the same item ID)
+        list.querySelectorAll('.dashboard-card').forEach((card, i) => {
+            card.addEventListener('click', () => this.playItem(items[i], true)); // true for resume
         });
 
         // Update scroll arrows after content renders
@@ -391,12 +364,8 @@ export class HomePage {
             list.innerHTML = movies.map(item => this.createRecentCard(item)).join('');
 
             // Attach listeners
-            list.querySelectorAll('.dashboard-card').forEach(card => {
-                card.addEventListener('click', () => {
-                    const id = card.dataset.id;
-                    const item = movies.find(m => m.item_id === id);
-                    if (item) this.playItem(item);
-                });
+            list.querySelectorAll('.dashboard-card').forEach((card, i) => {
+                card.addEventListener('click', () => this.playItem(movies[i]));
             });
 
             // Update scroll arrows after content renders
@@ -420,12 +389,8 @@ export class HomePage {
             list.innerHTML = series.map(item => this.createRecentCard(item)).join('');
 
             // Attach listeners
-            list.querySelectorAll('.dashboard-card').forEach(card => {
-                card.addEventListener('click', () => {
-                    const id = card.dataset.id;
-                    const item = series.find(s => s.item_id === id);
-                    if (item) this.navigateToSeries(item);
-                });
+            list.querySelectorAll('.dashboard-card').forEach((card, i) => {
+                card.addEventListener('click', () => this.navigateToSeries(series[i]));
             });
 
             // Update scroll arrows after content renders
@@ -436,18 +401,20 @@ export class HomePage {
     }
 
     createCard(item) {
-        const { data, progress, duration, item_id } = item;
+        const { progress, duration, item_id } = item;
+        const data = item.data || {};
+        const title = escapeHtml(item.name || data.title || t('unknown_title'));
         const type = item.item_type || item.type;
-        const percent = Math.min(100, Math.round((progress / duration) * 100));
+        const percent = duration > 0 ? Math.min(100, Math.round((progress / duration) * 100)) : 0;
 
         // Proxy the poster if it's an external URL
         const poster = data.poster || '/img/poster-placeholder.jpg';
         const posterUrl = poster.startsWith('http') ? `/api/proxy/image?url=${encodeURIComponent(poster)}` : poster;
 
         return `
-            <div class="dashboard-card" data-id="${item_id}" data-type="${type}">
+            <div class="dashboard-card" data-id="${escapeHtml(item_id)}" data-type="${type}">
                 <div class="card-image">
-                    <img src="${posterUrl}" alt="${data.title || item.name}" loading="lazy" onerror="this.onerror=null;this.src='/img/poster-placeholder.jpg'">
+                    <img src="${posterUrl}" alt="${title}" loading="lazy" onerror="this.onerror=null;this.src='/img/poster-placeholder.jpg'">
                     <div class="progress-bar-container">
                         <div class="progress-bar" style="width: ${percent}%"></div>
                     </div>
@@ -456,30 +423,32 @@ export class HomePage {
                     </div>
                 </div>
                 <div class="card-info">
-                    <div class="card-title" title="${item.name || data.title}">${item.name || data.title || t('unknown_title')}</div>
-                    <div class="card-subtitle">${localizeSubtitle(data.subtitle) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
+                    <div class="card-title" title="${title}">${title}</div>
+                    <div class="card-subtitle">${escapeHtml(localizeSubtitle(data.subtitle)) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
                 </div>
             </div>
         `;
     }
 
     createRecentCard(item) {
-        const { data, item_id } = item;
+        const { item_id } = item;
+        const data = item.data || {};
+        const title = escapeHtml(item.name || data.title || t('unknown_title'));
         const type = item.type || item.item_type;
         const poster = item.stream_icon || data.poster || '/img/poster-placeholder.jpg';
         const posterUrl = poster.startsWith('http') ? `/api/proxy/image?url=${encodeURIComponent(poster)}` : poster;
 
         return `
-            <div class="dashboard-card" data-id="${item_id}" data-type="${type}">
+            <div class="dashboard-card" data-id="${escapeHtml(item_id)}" data-type="${type}">
                 <div class="card-image">
-                    <img src="${posterUrl}" alt="${item.name}" loading="lazy" onerror="this.onerror=null;this.src='/img/poster-placeholder.jpg'">
+                    <img src="${posterUrl}" alt="${title}" loading="lazy" onerror="this.onerror=null;this.src='/img/poster-placeholder.jpg'">
                     <div class="play-icon-overlay">
                         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                     </div>
                 </div>
                 <div class="card-info">
-                    <div class="card-title" title="${item.name || (data && data.title)}">${item.name || (data && data.title) || t('unknown_title')}</div>
-                    <div class="card-subtitle">${localizeSubtitle(data && data.subtitle) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
+                    <div class="card-title" title="${title}">${title}</div>
+                    <div class="card-subtitle">${escapeHtml(localizeSubtitle(data.subtitle)) || (type === 'movie' ? t('movie') : t('series_one'))}</div>
                 </div>
             </div>
         `;
@@ -495,15 +464,15 @@ export class HomePage {
             const streamId = item.item_id;
             const container = item.container_extension || (item.data && item.data.containerExtension) || 'mp4';
 
-            const result = await API.request('GET', `/proxy/xtream/${sourceId}/stream/${streamId}/${streamType}?container=${container}`);
+            const result = await API.request('GET', `/proxy/xtream/${sourceId}/stream/${encodeURIComponent(streamId)}/${streamType}?container=${encodeURIComponent(container)}`);
 
             if (result && result.url) {
                 const content = {
                     id: item.item_id,
                     type: type,
-                    title: item.name || item.data.title,
-                    subtitle: item.data.subtitle || (type === 'movie' ? t('movie') : t('series_one')),
-                    poster: item.stream_icon || item.data.poster,
+                    title: item.name || item.data?.title,
+                    subtitle: item.data?.subtitle || (type === 'movie' ? 'Movie' : 'Series'), // saved in English, shown via localizeSubtitle
+                    poster: item.stream_icon || item.data?.poster,
                     sourceId: sourceId,
                     resumeTime: isResume ? item.progress : 0,
                     containerExtension: container
@@ -527,9 +496,6 @@ export class HomePage {
                         }
                     }
                 }
-
-                // Switch to watch page
-                this.app.navigateTo('watch');
 
                 this.app.pages.watch.play(content, result.url);
             }

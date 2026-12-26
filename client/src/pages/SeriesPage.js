@@ -7,6 +7,8 @@ import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
 import { VodDuration } from '../player/VodDuration.js';
 import { t } from '../core/i18n.js';
+import { escapeHtml } from '../utils/html.js';
+import { proxiedImageUrl } from '../utils/imageUrl.js';
 import { episodeName, episodeShort } from '../utils/episodes.js';
 
 export class SeriesPage {
@@ -99,6 +101,13 @@ export class SeriesPage {
         // Page is hidden
     }
 
+    /** Sources or content changed: load again on the next visit (or now, if this page is open). */
+    invalidate() {
+        this.sources = [];
+        this.seriesList = [];
+        if (this.app.currentPage === 'series') this.show();
+    }
+
     async loadFavorites() {
         try {
             const favs = await API.favorites.getAll(null, 'series');
@@ -126,6 +135,7 @@ export class SeriesPage {
     }
 
     async loadCategories() {
+        const request = this.categoriesRequest = (this.categoriesRequest || 0) + 1;
         try {
             this.categories = [];
             this.hiddenCategoryIds = new Set();
@@ -150,6 +160,7 @@ export class SeriesPage {
                 }
             }
 
+            if (request !== this.categoriesRequest) return;
             for (const source of sourcesToLoad) {
                 try {
                     const cats = await API.proxy.xtream.seriesCategories(source.id);
@@ -166,6 +177,7 @@ export class SeriesPage {
                 }
             }
 
+            if (request !== this.categoriesRequest) return;
             // Populate dropdown
             this.categories.forEach(c => {
                 const option = document.createElement('option');
@@ -179,12 +191,13 @@ export class SeriesPage {
     }
 
     async loadSeries() {
+        // A newer choice replaces a load still running, so results never mix
+        const request = this.loadRequest = (this.loadRequest || 0) + 1;
+        const loaded = [];
         this.isLoading = true;
         this.container.innerHTML = '<div class="loading"><div class="loading-spinner"></div></div>';
 
         try {
-            this.seriesList = [];
-
             const sourceId = this.sourceSelect.value;
             const categoryValue = this.categorySelect.value;
 
@@ -200,8 +213,8 @@ export class SeriesPage {
                         const [catSourceId, categoryId] = categoryValue.split(':');
                         if (parseInt(catSourceId) === source.id) {
                             catId = categoryId;
-                        } else if (sourceId) {
-                            continue;
+                        } else {
+                            continue; // the category belongs to another source
                         }
                     }
 
@@ -213,7 +226,7 @@ export class SeriesPage {
                             if (this.hiddenCategoryIds.has(`${source.id}:${s.category_id}`)) {
                                 return;
                             }
-                            this.seriesList.push({
+                            loaded.push({
                                 ...s,
                                 sourceId: source.id,
                                 id: `${source.id}:${s.series_id}`
@@ -225,13 +238,15 @@ export class SeriesPage {
                 }
             }
 
+            if (request !== this.loadRequest) return;
+            this.seriesList = loaded;
             console.log(`[Series] Total loaded: ${this.seriesList.length} series`);
             this.filterAndRender();
         } catch (err) {
             console.error('Error loading series:', err);
             this.container.innerHTML = '<div class="empty-state"><p>' + t('error_loading_series') + '</p></div>';
         } finally {
-            this.isLoading = false;
+            if (request === this.loadRequest) this.isLoading = false;
         }
     }
 
@@ -271,7 +286,8 @@ export class SeriesPage {
             this.renderNextBatch();
         }
 
-        // Start observing loader
+        // Start observing loader (the previous one is gone)
+        this.observer.disconnect();
         this.observer.observe(loader);
     }
 
@@ -294,15 +310,15 @@ export class SeriesPage {
             card.dataset.seriesId = series.series_id;
             card.dataset.sourceId = series.sourceId;
 
-            const poster = series.cover || '/img/placeholder.png';
+            const poster = proxiedImageUrl(series.cover);
             const year = series.year || series.releaseDate?.substring(0, 4) || '';
-            const rating = series.rating ? `${Icons.star} ${series.rating}` : '';
+            const rating = series.rating ? `${Icons.star} ${escapeHtml(series.rating)}` : '';
 
             const isFav = this.favoriteIds.has(`${series.sourceId}:${series.series_id}`);
 
             card.innerHTML = `
                 <div class="series-poster">
-                    <img src="${poster}" alt="${series.name}" 
+                    <img src="${escapeHtml(poster)}" alt="${escapeHtml(series.name)}" 
                          onerror="this.onerror=null;this.src='/img/placeholder.png'" loading="lazy">
                     <div class="series-play-overlay">
                         <span class="play-icon">${Icons.play}</span>
@@ -312,9 +328,9 @@ export class SeriesPage {
                     </button>
                 </div>
                 <div class="series-card-info">
-                    <div class="series-title">${series.name}</div>
+                    <div class="series-title">${escapeHtml(series.name)}</div>
                     <div class="series-meta">
-                        ${year ? `<span>${year}</span>` : ''}
+                        ${year ? `<span>${escapeHtml(year)}</span>` : ''}
                         ${rating ? `<span>${rating}</span>` : ''}
                     </div>
                 </div>
@@ -356,7 +372,7 @@ export class SeriesPage {
         this.detailsPanel.classList.remove('hidden');
 
         // Set header info
-        document.getElementById('series-poster').src = series.cover || '/img/placeholder.png';
+        document.getElementById('series-poster').src = proxiedImageUrl(series.cover);
         document.getElementById('series-title').textContent = series.name;
         document.getElementById('series-plot').textContent = series.plot || '';
 
@@ -366,6 +382,7 @@ export class SeriesPage {
         try {
             // Fetch series info (seasons/episodes)
             const info = await API.proxy.xtream.seriesInfo(series.sourceId, series.series_id);
+            if (this.currentSeries !== series) return; // another series was opened meanwhile
 
             if (!info || !info.episodes) {
                 this.seasonsContainer.innerHTML = '<p class="hint">' + t('no_episodes_found') + '</p>';
@@ -389,10 +406,10 @@ export class SeriesPage {
                     </div>
                     <div class="episode-list">
                         ${episodes.map(ep => `
-                            <div class="episode-item" data-episode-id="${ep.id}" data-source-id="${series.sourceId}" data-container="${ep.container_extension || 'mp4'}">
+                            <div class="episode-item" data-episode-id="${escapeHtml(ep.id)}" data-season="${escapeHtml(seasonNum)}" data-episode="${escapeHtml(ep.episode_num)}" data-source-id="${series.sourceId}" data-container="${escapeHtml(ep.container_extension || 'mp4')}">
                                 <span class="episode-number">${episodeShort(ep.episode_num)}</span>
-                                <span class="episode-title">${ep.title || episodeName(ep.episode_num)}</span>
-                                <span class="episode-duration">${ep.duration || ''}</span>
+                                <span class="episode-title">${escapeHtml(ep.title || episodeName(ep.episode_num))}</span>
+                                <span class="episode-duration">${escapeHtml(ep.duration)}</span>
                             </div>
                         `).join('')}
                     </div>
@@ -414,6 +431,7 @@ export class SeriesPage {
 
         } catch (err) {
             console.error('Error loading series info:', err);
+            if (this.currentSeries !== series) return;
             this.seasonsContainer.innerHTML = '<p class="hint" style="color: var(--color-error);">' + t('error_loading_episodes') + '</p>';
         }
     }
@@ -429,12 +447,8 @@ export class SeriesPage {
         const sourceId = parseInt(episodeEl.dataset.sourceId);
         const container = episodeEl.dataset.container || 'mp4';
 
-        // Get season and episode number from the episode element context
-        const seasonGroup = episodeEl.closest('.season-group');
-        const seasonHeader = seasonGroup?.querySelector('.season-name')?.textContent || '';
-        const seasonMatch = seasonHeader.match(/Season (\d+)/);
-        const seasonNum = seasonMatch ? seasonMatch[1] : '1';
-        const episodeNum = episodeEl.querySelector('.episode-number')?.textContent?.replace('E', '') || '1';
+        const seasonNum = episodeEl.dataset.season || '1';
+        const episodeNum = episodeEl.dataset.episode || '1';
 
         const episode = Object.values(this.currentSeriesInfo?.episodes || {}).flat()
             .find(item => String(item.id) === String(episodeId));
@@ -446,7 +460,7 @@ export class SeriesPage {
             if (result && result.url) {
                 // Play in dedicated Watch page
                 if (this.app.pages.watch) {
-                    const episodeTitle = episodeEl.querySelector('.episode-title')?.textContent || episodeName(episodeNum);
+                    const episodeTitle = episode?.title || `Episode ${episodeNum}`;
 
                     this.app.pages.watch.play({
                         type: 'series',

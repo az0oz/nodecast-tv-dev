@@ -5,7 +5,7 @@
 
 import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
-import { escapeHtml } from '../utils/html.js';
+import { cssString, escapeHtml } from '../utils/html.js';
 import { proxiedImageUrl } from '../utils/imageUrl.js';
 import { dateLocale, t } from '../core/i18n.js';
 
@@ -208,15 +208,10 @@ export class ChannelList {
 
         // Find all visible channel items and update their program info
         const channelItems = this.container.querySelectorAll('.channel-item');
+        if (!channelItems.length) return;
+        const byId = new Map(this.channels.map(c => [String(c.id), c]));
         channelItems.forEach(item => {
-            const channelId = item.dataset.channelId;
-            const sourceId = item.dataset.sourceId;
-
-            // Find the channel data
-            const channel = this.channels.find(c =>
-                String(c.id) === String(channelId) &&
-                String(c.sourceId) === String(sourceId)
-            );
+            const channel = byId.get(item.dataset.channelId);
 
             if (channel) {
                 const programInfo = this.getProgramInfo(channel);
@@ -350,6 +345,7 @@ export class ChannelList {
 
         // Build rendered channel list for navigation (matches visual order)
         this.renderedChannels = [];
+        this.renderedByGroup = new Map();
         this.sortedGroups.forEach(groupName => {
             const channels = this.groupedChannels[groupName];
             const isFavoritesGroup = groupName === 'Favorites';
@@ -361,17 +357,15 @@ export class ChannelList {
                 return !channelHidden || this.showHidden;
             });
 
-            // Assign unique render IDs for linear navigation
-            visibleChannels.forEach(ch => {
-                // We clone the object for the rendered list to attach the unique ID
-                // ensuring no side effects on the main channel object
-                const renderedCh = {
-                    ...ch,
-                    _renderId: `rid_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-                    _renderGroup: groupName // Track visual group for navigation
-                };
-                this.renderedChannels.push(renderedCh);
-            });
+            // A channel can appear twice (its group and Favorites): each appearance is a copy
+            // with its own render ID, so channel up/down follows the visible order
+            const rendered = visibleChannels.map((ch, i) => ({
+                ...ch,
+                _renderId: `rid_${this.renderedChannels.length + i}`,
+                _renderGroup: groupName
+            }));
+            this.renderedByGroup.set(groupName, rendered);
+            for (const ch of rendered) this.renderedChannels.push(ch);
         });
 
         // Empty State
@@ -429,21 +423,9 @@ export class ChannelList {
         this.loader.style.opacity = '1';
         let html = '';
 
-        let renderIndex = start; // Keep track of global index for mapping to renderedChannels
-
         for (const groupName of groupsToRender) {
-            const channels = this.groupedChannels[groupName];
-            if (channels.length === 0) continue;
-
             const isFavoritesGroup = groupName === 'Favorites';
-
-            // Pre-filter visible channels for this group
-            const visibleChannels = channels.filter(channel => {
-                if (isFavoritesGroup) return true;
-                const rawChannelId = channel.streamId || channel.id;
-                const channelHidden = this.isHidden('channel', channel.sourceId, rawChannelId);
-                return !channelHidden || this.showHidden;
-            });
+            const visibleChannels = this.renderedByGroup.get(groupName) || [];
 
             // Skip group if no visible channels (derived visibility)
             if (visibleChannels.length === 0) continue;
@@ -456,9 +438,9 @@ export class ChannelList {
 
             html += `
         <div class="channel-group">
-          <div class="group-header ${this.collapsedGroups.has(groupName) ? 'collapsed' : ''} ${isFavoritesGroup ? 'favorites-group' : ''}" data-group="${groupName}">
+          <div class="group-header ${this.collapsedGroups.has(groupName) ? 'collapsed' : ''} ${isFavoritesGroup ? 'favorites-group' : ''}" data-group="${escapeHtml(groupName)}">
             <span class="group-toggle">${Icons.chevronDown}</span>
-            <span class="group-name">${isFavoritesGroup ? t('favorites') : groupName === 'Uncategorized' ? t('uncategorized') : groupName}</span>
+            <span class="group-name">${isFavoritesGroup ? t('favorites') : groupName === 'Uncategorized' ? t('uncategorized') : escapeHtml(groupName)}</span>
             <span class="group-count">${visibleChannels.length}</span>
           </div>
           <div class="group-channels">
@@ -472,41 +454,7 @@ export class ChannelList {
             }
 
 
-            for (const channel of visibleChannels) {
-                // Check hidden again for styling (showHidden mode)
-                const rawChannelId = channel.streamId || channel.id;
-                const channelHidden = !isFavoritesGroup && this.isHidden('channel', channel.sourceId, rawChannelId);
-
-                const isActive = this.currentChannel?.id === channel.id;
-                // Check if this specific instance is the "active" one for navigation purposes
-                const isRenderActive = this.currentRenderId && this.renderedChannels[renderIndex]?._renderId === this.currentRenderId;
-
-                const isFavorite = this.isFavorite(channel.sourceId, channel.id);
-                const renderId = this.renderedChannels[renderIndex]?._renderId || '';
-                const renderGroup = this.renderedChannels[renderIndex]?._renderGroup || groupName;
-                renderIndex++;
-
-                html += `
-          <div class="channel-item ${isActive ? 'active' : ''} ${isRenderActive ? 'nav-active' : ''} ${channelHidden ? 'hidden' : ''}" 
-               data-channel-id="${channel.id}"
-               data-source-id="${channel.sourceId}"
-               data-source-type="${channel.sourceType}"
-               data-stream-id="${channel.streamId || ''}"
-               data-url="${channel.url || ''}"
-               data-render-id="${renderId}"
-               data-render-group="${renderGroup}">
-            <img class="channel-logo" src="${proxiedImageUrl(channel.tvgLogo)}" 
-                 alt="" onerror="this.onerror=null;this.src='/img/placeholder.png'">
-            <div class="channel-info">
-              <div class="channel-name">${escapeHtml(channel.name)}</div>
-              <div class="channel-program">${escapeHtml(this.getProgramInfo(channel) || '')}</div>
-            </div>
-            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}">
-              ${isFavorite ? Icons.favorite : Icons.favoriteOutline}
-            </button>
-          </div>
-        `;
-            }
+            html += visibleChannels.map(channel => this.channelItemHtml(channel)).join('');
             html += '</div></div>';
         }
 
@@ -527,6 +475,35 @@ export class ChannelList {
         if (end >= this.sortedGroups.length) {
             this.loader.style.display = 'none';
         }
+    }
+
+    /** One row of the list; channel comes from renderedByGroup, so it knows its render ID and group. */
+    channelItemHtml(channel) {
+        const channelHidden = channel._renderGroup !== 'Favorites'
+            && this.isHidden('channel', channel.sourceId, channel.streamId || channel.id);
+        const isActive = this.currentChannel?.id === channel.id;
+        const isRenderActive = this.currentRenderId === channel._renderId;
+        const isFavorite = this.isFavorite(channel.sourceId, channel.id);
+        return `
+          <div class="channel-item ${isActive ? 'active' : ''} ${isRenderActive ? 'nav-active' : ''} ${channelHidden ? 'hidden' : ''}" 
+               data-channel-id="${escapeHtml(channel.id)}"
+               data-source-id="${channel.sourceId}"
+               data-source-type="${channel.sourceType}"
+               data-stream-id="${escapeHtml(channel.streamId)}"
+               data-url="${escapeHtml(channel.url)}"
+               data-render-id="${channel._renderId}"
+               data-render-group="${escapeHtml(channel._renderGroup)}">
+            <img class="channel-logo" src="${escapeHtml(proxiedImageUrl(channel.tvgLogo))}" loading="lazy"
+                 alt="" onerror="this.onerror=null;this.src='/img/placeholder.png'">
+            <div class="channel-info">
+              <div class="channel-name">${escapeHtml(channel.name)}</div>
+              <div class="channel-program">${escapeHtml(this.getProgramInfo(channel) || '')}</div>
+            </div>
+            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}">
+              ${isFavorite ? Icons.favorite : Icons.favoriteOutline}
+            </button>
+          </div>
+        `;
     }
 
     attachGroupListeners(groupEl) {
@@ -572,54 +549,7 @@ export class ChannelList {
      * Render channels for a specific group (called when expanding a collapsed group)
      */
     renderGroupChannels(groupName, container) {
-        const channels = this.groupedChannels[groupName];
-        if (!channels || channels.length === 0) return;
-
-        const isFavoritesGroup = groupName === 'Favorites';
-
-        // Filter visible channels
-        const visibleChannels = channels.filter(channel => {
-            if (isFavoritesGroup) return true;
-            const rawChannelId = channel.streamId || channel.id;
-            const channelHidden = this.isHidden('channel', channel.sourceId, rawChannelId);
-            return !channelHidden || this.showHidden;
-        });
-
-        let html = '';
-        for (const channel of visibleChannels) {
-            const rawChannelId = channel.streamId || channel.id;
-            const channelHidden = !isFavoritesGroup && this.isHidden('channel', channel.sourceId, rawChannelId);
-            const isActive = this.currentChannel?.id === channel.id;
-            const isFavorite = this.isFavorite(channel.sourceId, channel.id);
-
-            // Find the matching rendered channel to get its unique IDs
-            const renderedChannel = this.renderedChannels.find(rc =>
-                rc.id === channel.id && rc.sourceId === channel.sourceId && rc._renderGroup === groupName
-            );
-            const renderId = renderedChannel?._renderId || '';
-            const renderGroup = renderedChannel?._renderGroup || groupName;
-
-            html += `
-          <div class="channel-item ${isActive ? 'active' : ''} ${channelHidden ? 'hidden' : ''}" 
-               data-channel-id="${channel.id}"
-               data-source-id="${channel.sourceId}"
-               data-source-type="${channel.sourceType}"
-               data-stream-id="${channel.streamId || ''}"
-               data-url="${channel.url || ''}"
-               data-render-id="${renderId}"
-               data-render-group="${renderGroup}">
-            <img class="channel-logo" src="${proxiedImageUrl(channel.tvgLogo)}" 
-                 alt="" onerror="this.onerror=null;this.src='/img/placeholder.png'">
-            <div class="channel-info">
-              <div class="channel-name">${escapeHtml(channel.name)}</div>
-              <div class="channel-program">${escapeHtml(this.getProgramInfo(channel) || '')}</div>
-            </div>
-            <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}">
-              ${isFavorite ? Icons.favorite : Icons.favoriteOutline}
-            </button>
-          </div>
-        `;
-        }
+        const html = (this.renderedByGroup?.get(groupName) || []).map(channel => this.channelItemHtml(channel)).join('');
 
         container.innerHTML = html;
 
@@ -647,6 +577,7 @@ export class ChannelList {
     async loadSources() {
         try {
             this.sources = await API.sources.getAll();
+            const selected = this.sourceSelect.value;
             console.log('[ChannelList] loadSources: Got', this.sources?.length || 0, 'sources');
             this.sourceSelect.innerHTML = '<option value="">' + t('all_sources') + '</option>';
 
@@ -676,172 +607,95 @@ export class ChannelList {
                 });
                 this.sourceSelect.appendChild(optgroup);
             }
+            // Rebuilding the list resets the choice
+            if ([...this.sourceSelect.options].some(o => o.value === selected)) this.sourceSelect.value = selected;
         } catch (err) {
             console.error('Error loading sources:', err);
         }
     }
 
+    /** Channels are loaded (or being loaded) when this resolves; loads them only if needed. */
+    async ensureLoaded() {
+        if (this.loading) return this.loading;
+        if (this.channels.length) return;
+        this.ensuring ||= this.loadSources().then(() => this.loadChannels()).finally(() => { this.ensuring = null; });
+        return this.ensuring;
+    }
+
     /**
-     * Load channels from selected source
+     * Load channels from the selected source, or from all of them.
+     * A newer call replaces one still running (e.g. another source was picked meanwhile).
      */
-    async loadChannels() {
-        if (this.isLoading) return;
-        this.isLoading = true;
+    loadChannels() {
+        const request = this.loadRequest = (this.loadRequest || 0) + 1;
+        const loading = this.loading = this.fetchChannels(request).finally(() => {
+            if (this.loading === loading) this.loading = null;
+        });
+        return loading;
+    }
+
+    async fetchChannels(request) {
+        const [type, id] = (this.sourceSelect.value || '').split(':');
+        const sources = id
+            ? [{ type, id: parseInt(id) }]
+            : ['xtream', 'm3u'].flatMap(kind => this.sources.filter(s => s.type === kind && s.enabled));
+
         this.currentRenderId = null; // Reset render tracking
+        this.container.innerHTML = '<div class="loading"></div>';
 
-        const sourceValue = this.sourceSelect.value;
-        const self = this;
+        // One unreachable source must not hide the others
+        const errors = [];
+        const [results] = await Promise.all([
+            Promise.all(sources.map(s => this.fetchSourceChannels(s.id, s.type).catch(err => {
+                console.error(`Error loading channels of source ${s.id}:`, err);
+                errors.push(err);
+                return { groups: [], channels: [] };
+            }))),
+            this.loadHiddenItems(),
+            this.loadFavorites()
+        ]);
+        if (request !== this.loadRequest) return this.loading; // replaced by a newer load
 
-        if (!sourceValue) {
-            // Load from all sources
-            await this.loadAllChannels();
-            this.isLoading = false;
+        this.groups = results.flatMap(r => r.groups);
+        this.channels = results.flatMap(r => r.channels);
+        if (errors.length && errors.length === sources.length) {
+            this.container.innerHTML = `<div class="empty-state"><p>${t('error_loading_channels')}</p><p class="hint">${escapeHtml(errors[0].message)}</p></div>`;
             return;
         }
-
-        const [type, id] = sourceValue.split(':');
-
-        try {
-            this.container.innerHTML = '<div class="loading"></div>';
-
-            if (type === 'xtream') {
-                await this.loadXtreamChannels(parseInt(id));
-            } else if (type === 'm3u') {
-                await this.loadM3uChannels(parseInt(id));
-            }
-
-            // Load hidden items and favorites
-            await Promise.all([
-                this.loadHiddenItems(),
-                this.loadFavorites()
-            ]);
-
-            this.render();
-        } catch (err) {
-            console.error('Error loading channels:', err);
-            this.container.innerHTML = `<div class="empty-state"><p>${t('error_loading_channels')}</p><p class="hint">${err.message}</p></div>`;
-        } finally {
-            this.isLoading = false;
-        }
+        this.render();
     }
 
-    /**
-     * Load channels from all enabled sources
-     */
-    async loadAllChannels() {
-        this.channels = [];
-        this.groups = [];
-
-        try {
-            this.container.innerHTML = '<div class="loading"></div>';
-
-            const xtreamSources = this.sources.filter(s => s.type === 'xtream' && s.enabled);
-            const m3uSources = this.sources.filter(s => s.type === 'm3u' && s.enabled);
-            console.log('[ChannelList] loadAllChannels: xtream=', xtreamSources.length, 'm3u=', m3uSources.length);
-
-            for (const source of xtreamSources) {
-                await this.loadXtreamChannels(source.id, true);
-            }
-
-            for (const source of m3uSources) {
-                await this.loadM3uChannels(source.id, true);
-            }
-
-            await Promise.all([
-                this.loadHiddenItems(),
-                this.loadFavorites()
-            ]);
-            this.render();
-        } catch (err) {
-            console.error('Error loading all channels:', err);
-        }
-    }
-
-    /**
-     * Load Xtream channels
-     */
-    async loadXtreamChannels(sourceId, append = false) {
-        if (!append) {
-            this.channels = [];
-            this.groups = [];
-        }
-
-        const categories = await API.proxy.xtream.liveCategories(sourceId);
-        const streams = await API.proxy.xtream.liveStreams(sourceId);
-
-        // Map categories to groups
-        const categoryGroups = categories.map(cat => ({
-            id: `xtream_${sourceId}_${cat.category_id}`,
-            name: cat.category_name,
-            sourceId,
-            sourceType: 'xtream'
-        }));
-
-        this.groups = this.groups.concat(categoryGroups);
-
-        // Map streams to channels
-        const channelList = streams.map(stream => ({
-            id: `xtream_${sourceId}_${stream.stream_id}`,
+    /** Groups and channels of one source (the server answers Xtream and M3U in the same shape). */
+    async fetchSourceChannels(sourceId, sourceType) {
+        const [categories, streams, source] = await Promise.all([
+            API.proxy.xtream.liveCategories(sourceId),
+            API.proxy.xtream.liveStreams(sourceId),
+            sourceType === 'm3u' ? API.sources.getById(sourceId) : null
+        ]);
+        const prefix = `${sourceType}_${sourceId}_`;
+        const names = new Map(categories.map(c => [String(c.category_id), c.category_name])); // IDs may be numbers or strings
+        const groups = categories.map(cat => ({ id: prefix + cat.category_id, name: cat.category_name, sourceId, sourceType }));
+        const channels = streams.map(stream => ({
+            id: prefix + stream.stream_id,
             streamId: stream.stream_id,
             name: stream.name,
             tvgId: stream.epg_channel_id,
             tvgLogo: stream.stream_icon,
-            groupId: `xtream_${sourceId}_${stream.category_id}`,
-            tvArchive: Number(stream.tv_archive) === 1,
-            tvArchiveDuration: Number(stream.tv_archive_duration) || 0,
-            // Use string comparison to handle type mismatches (number vs string category_id)
-            groupTitle: categories.find(c => String(c.category_id) === String(stream.category_id))?.category_name || 'Uncategorized',
+            groupId: prefix + stream.category_id,
+            groupTitle: names.get(String(stream.category_id)) || 'Uncategorized',
             sourceId,
-            sourceType: 'xtream'
+            sourceType,
+            ...(sourceType === 'm3u' ? {
+                url: stream.stream_url, // M3U has direct URLs
+                program: stream.program || null,
+                zapBeforeStreaming: source?.zapBeforeStreaming || false,
+                zapDelay: source?.zapDelay ?? 1500
+            } : {
+                tvArchive: Number(stream.tv_archive) === 1,
+                tvArchiveDuration: Number(stream.tv_archive_duration) || 0
+            })
         }));
-
-        this.channels = this.channels.concat(channelList);
-    }
-
-    /**
-     * Load M3U channels
-     * Now uses unified Xtream-style API endpoints (backend supports both source types)
-     */
-    async loadM3uChannels(sourceId, append = false) {
-        if (!append) {
-            this.channels = [];
-            this.groups = [];
-        }
-
-        const source = await API.sources.getById(sourceId);
-
-        // Use Xtream API endpoints - backend now supports M3U sources too
-        const categories = await API.proxy.xtream.liveCategories(sourceId);
-        const streams = await API.proxy.xtream.liveStreams(sourceId);
-
-        // Map categories to groups (keeping m3u sourceType for downstream compatibility)
-        const m3uGroups = categories.map(cat => ({
-            id: `m3u_${sourceId}_${cat.category_id}`,
-            name: cat.category_name,
-            sourceId,
-            sourceType: 'm3u'
-        }));
-
-        this.groups = this.groups.concat(m3uGroups);
-
-        // Map streams to channels
-        const channelList = streams.map(stream => ({
-            id: `m3u_${sourceId}_${stream.stream_id}`,
-            streamId: stream.stream_id,
-            name: stream.name,
-            tvgId: stream.epg_channel_id,
-            tvgLogo: stream.stream_icon,
-            url: stream.stream_url, // M3U has direct URLs
-            program: stream.program || null,
-            zapBeforeStreaming: source?.zapBeforeStreaming || false,
-            zapDelay: source?.zapDelay ?? 1500,
-            groupId: `m3u_${sourceId}_${stream.category_id}`,
-            groupTitle: categories.find(c => String(c.category_id) === String(stream.category_id))?.category_name || 'Uncategorized',
-            sourceId,
-            sourceType: 'm3u'
-        }));
-
-        this.channels = this.channels.concat(channelList);
+        return { groups, channels };
     }
 
     /**
@@ -940,7 +794,7 @@ export class ChannelList {
         const wasFavorite = this.visibleFavorites.has(key);
 
         // Find all buttons for this channel in the DOM (it may appear in multiple groups)
-        const btns = document.querySelectorAll(`.channel-item[data-channel-id="${channelId}"][data-source-id="${sourceId}"] .favorite-btn`);
+        const btns = document.querySelectorAll(`.channel-item[data-channel-id="${cssString(channelId)}"][data-source-id="${sourceId}"] .favorite-btn`);
 
         try {
             // Optimistic update
@@ -1022,7 +876,7 @@ export class ChannelList {
         }
 
         // 2. Update DOM
-        const groupHeader = this.listContainer.querySelector('.group-header[data-group="Favorites"]');
+        const groupHeader = this.listContainer?.querySelector('.group-header[data-group="Favorites"]');
 
         if (!groupHeader) {
             // If group doesn't exist and we're adding, we ideally should create it
@@ -1039,13 +893,13 @@ export class ChannelList {
 
         if (isAdded) {
             // Check if already in DOM (to avoid dupes)
-            const existingEl = groupChannels.querySelector(`.channel-item[data-channel-id="${channel.id}"][data-source-id="${channel.sourceId}"]`);
+            const existingEl = groupChannels.querySelector(`.channel-item[data-channel-id="${cssString(channel.id)}"][data-source-id="${channel.sourceId}"]`);
             if (!existingEl) {
                 const newEl = this.createChannelElement(channel);
                 groupChannels.appendChild(newEl);
             }
         } else {
-            const existingEl = groupChannels.querySelector(`.channel-item[data-channel-id="${channel.id}"][data-source-id="${channel.sourceId}"]`);
+            const existingEl = groupChannels.querySelector(`.channel-item[data-channel-id="${cssString(channel.id)}"][data-source-id="${channel.sourceId}"]`);
             if (existingEl) {
                 existingEl.remove();
             }
@@ -1076,16 +930,17 @@ export class ChannelList {
         div.dataset.sourceType = channel.sourceType;
         div.dataset.streamId = channel.streamId || '';
         div.dataset.url = channel.url || '';
+        div.dataset.renderGroup = 'Favorites';
 
         div.innerHTML = `
             <img class="channel-logo" src="${proxiedImageUrl(channel.tvgLogo)}" 
                  alt="" onerror="this.onerror=null;this.src='/img/placeholder.png'">
             <div class="channel-info">
               <div class="channel-name">${escapeHtml(channel.name)}</div>
-              <div class="channel-program">${this.getProgramInfo(channel) || ''}</div>
+              <div class="channel-program">${escapeHtml(this.getProgramInfo(channel) || '')}</div>
             </div>
             <button class="favorite-btn active" title="${t('remove_from_favorites')}">
-              ❤️
+              ${Icons.favorite}
             </button>
         `;
 
@@ -1142,9 +997,19 @@ export class ChannelList {
             }
         }
 
+        // The next channel may be in a group that was never opened: its rows don't exist yet
+        if (!activeItem && this.currentRenderGroup) {
+            const header = [...this.container.querySelectorAll('.group-header')].find(h => h.dataset.group === this.currentRenderGroup);
+            const rows = header?.nextElementSibling;
+            if (rows && rows.children.length === 0) {
+                this.renderGroupChannels(this.currentRenderGroup, rows);
+                activeItem = this.container.querySelector(`[data-render-id="${this.currentRenderId}"]`);
+            }
+        }
+
         // Fallback checks if still not found
         if (!activeItem) {
-            activeItem = this.container.querySelector(`[data-channel-id="${channel.id}"]`);
+            activeItem = this.container.querySelector(`[data-channel-id="${cssString(channel.id)}"]`);
             // If we fell back to channel ID, update currentRenderId to match what we found
             if (activeItem && activeItem.dataset.renderId) {
                 this.currentRenderId = activeItem.dataset.renderId;
@@ -1197,12 +1062,21 @@ export class ChannelList {
         window.app?.player?.announceChannel?.(channel);
 
         // Get stream URL
+        const request = this.selectRequest = (this.selectRequest || 0) + 1;
         let streamUrl;
         if (channel.sourceType === 'xtream') {
             // Get stream format from player settings (server-side) or fallback
             const streamFormat = window.app?.player?.settings?.streamFormat || 'm3u8';
-            const result = await API.proxy.xtream.getStreamUrl(channel.sourceId, channel.streamId, 'live', streamFormat);
-            streamUrl = result.url;
+            try {
+                const result = await API.proxy.xtream.getStreamUrl(channel.sourceId, channel.streamId, 'live', streamFormat);
+                streamUrl = result.url;
+            } catch (err) {
+                console.error('Error getting stream URL:', err);
+                if (request === this.selectRequest) window.app?.player?.showError?.(t('failed_to_play_channel'));
+                return;
+            }
+            // Fast zapping: answers can arrive out of order, only the last choice may play
+            if (request !== this.selectRequest) return;
         } else {
             streamUrl = channel.url;
         }
@@ -1239,7 +1113,7 @@ export class ChannelList {
      * Handle context menu action
      */
     async handleContextAction(e) {
-        const action = e.target.dataset.action;
+        const action = e.currentTarget.dataset.action;
         const { type, sourceId, itemId, streamId } = this.contextMenu.dataset;
 
         switch (action) {
@@ -1335,7 +1209,7 @@ export class ChannelList {
         modalBody.innerHTML = `
             <div class="epg-info-modal">
                 <div class="channel-details">
-                    <img class="channel-logo" src="${proxiedImageUrl(channel.tvgLogo)}" 
+                    <img class="channel-logo" src="${escapeHtml(proxiedImageUrl(channel.tvgLogo))}" 
                          onerror="this.onerror=null;this.src='/img/placeholder.png'" />
                     <div class="channel-meta">
                         <p><strong>${t('group')}</strong> ${escapeHtml(channel.groupTitle || 'Uncategorized')}</p>
@@ -1368,16 +1242,16 @@ export class ChannelList {
         }
 
         // Update DOM (All instances)
-        const btns = document.querySelectorAll(`.channel-item[data-channel-id="${channelId}"][data-source-id="${sourceId}"] .favorite-btn`);
+        const btns = document.querySelectorAll(`.channel-item[data-channel-id="${cssString(channelId)}"][data-source-id="${sourceId}"] .favorite-btn`);
 
         btns.forEach(btn => {
             if (isFavorite) {
                 btn.classList.add('active');
-                btn.innerHTML = '❤️';
+                btn.innerHTML = Icons.favorite;
                 btn.title = t('remove_from_favorites');
             } else {
                 btn.classList.remove('active');
-                btn.innerHTML = '♡';
+                btn.innerHTML = Icons.favoriteOutline;
                 btn.title = t('add_to_favorites');
             }
         });
@@ -1483,7 +1357,7 @@ export class ChannelList {
         const showHidden = this.showHiddenCheckbox?.checked ?? false;
         return this.channels.filter(ch => {
             if (showHidden) return true;
-            const channelHidden = this.isHidden('channel', ch.sourceId, ch.id);
+            const channelHidden = this.isHidden('channel', ch.sourceId, ch.streamId || ch.id);
             const groupHidden = this.isHidden('group', ch.sourceId, ch.groupTitle);
             return !channelHidden && !groupHidden;
         });

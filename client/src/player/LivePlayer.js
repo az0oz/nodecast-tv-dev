@@ -81,6 +81,7 @@ export class LivePlayer {
         try {
             const serverSettings = await API.settings.get();
             this.settings = { ...this.getDefaultSettings(), ...serverSettings };
+            this.savedSettings = { ...this.settings };
             this.settingsLoaded = true;
             console.log('[Player] Settings loaded from server');
         } catch (err) {
@@ -99,11 +100,21 @@ export class LivePlayer {
     }
 
     /**
-     * Save settings to server API
+     * Save changed settings to the server, shortly after the last change. Only what changed here is
+     * sent: this copy may be older than changes made on another page or device.
      */
-    async saveSettings() {
+    saveSettings() {
+        clearTimeout(this.saveTimer);
+        this.saveTimer = setTimeout(() => this.saveChangedSettings(), 400);
+    }
+
+    async saveChangedSettings() {
+        const changed = Object.fromEntries(Object.entries(this.settings)
+            .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(this.savedSettings?.[key])));
+        if (!Object.keys(changed).length) return;
         try {
-            await API.settings.update(this.settings);
+            await API.settings.update(changed);
+            this.savedSettings = { ...this.savedSettings, ...changed };
             console.log('[Player] Settings saved to server');
         } catch (err) {
             console.error('[Player] Error saving settings to server:', err);
@@ -223,7 +234,7 @@ export class LivePlayer {
         // Play/Pause toggle
         const togglePlay = () => {
             if (this.video.paused) {
-                this.video.play();
+                this.video.play()?.catch?.(() => {}); // nothing loaded yet
             } else {
                 this.video.pause();
             }
@@ -452,42 +463,7 @@ export class LivePlayer {
      * Copy current stream URL to clipboard
      */
     copyStreamUrl() {
-        if (!this.currentUrl) {
-            console.warn('[Player] No stream URL to copy');
-            return;
-        }
-
-        let streamUrl = this.currentUrl;
-
-        // If it's a relative URL, make it absolute
-        if (streamUrl.startsWith('/')) {
-            streamUrl = window.location.origin + streamUrl;
-        }
-
-        const showPromptFallback = () => {
-            prompt(t('copy_this_url'), streamUrl);
-        };
-
-        // navigator.clipboard is only available in secure contexts (HTTPS/localhost)
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(streamUrl).then(() => {
-                // Show brief feedback
-                const btn = document.getElementById('btn-copy-url');
-                if (btn) {
-                    const originalText = btn.textContent;
-                    btn.textContent = t('copied');
-                    setTimeout(() => {
-                        btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="icon"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> Copy Stream URL`;
-                    }, 1500);
-                }
-                console.log('[Player] Stream URL copied:', streamUrl);
-            }).catch(() => {
-                showPromptFallback();
-            });
-        } else {
-            // Fallback for insecure contexts (HTTP)
-            showPromptFallback();
-        }
+        PlayerCore.copyStreamUrl(this.currentUrl, document.getElementById('btn-copy-url'));
     }
 
 
@@ -556,6 +532,11 @@ export class LivePlayer {
                 };
                 this.updateQualityBadge();
             }
+        });
+
+        // A remuxed stream that fails (undecodable audio, provider refused) reports it only here
+        this.video.addEventListener('error', () => {
+            if (this.video.error && !this.hls && (this.video.getAttribute('src') || '').startsWith('/api/remux')) this.onRemuxError();
         });
 
         // Keyboard controls
@@ -752,6 +733,10 @@ export class LivePlayer {
                 this.currentUrl = playlistUrl;
 
                 this.playHls(playlistUrl);
+                this.updateNowPlaying(channel);
+                this.showNowPlayingOverlay();
+                this.fetchEpgData(channel);
+                window.dispatchEvent(new CustomEvent('channelChanged', { detail: channel }));
                 return;
             }
 
@@ -1024,7 +1009,7 @@ export class LivePlayer {
                                 title: p.title,
                                 start: new Date(p.start),
                                 stop: new Date(p.stop),
-                                description: p.desc || ''
+                                description: p.description || ''
                             }));
                     }
 
@@ -1033,7 +1018,7 @@ export class LivePlayer {
                             title: currentProgram.title,
                             start: new Date(currentProgram.start),
                             stop: new Date(currentProgram.stop),
-                            description: currentProgram.desc || ''
+                            description: currentProgram.description || ''
                         },
                         upcoming
                     });
@@ -1044,6 +1029,7 @@ export class LivePlayer {
             // Fallback: Try to get EPG from Xtream API if available
             if (channel.sourceType === 'xtream' && channel.streamId) {
                 const epgData = await API.proxy.xtream.shortEpg(channel.sourceId, channel.streamId);
+                if (this.currentChannel !== channel) return; // switched meanwhile
                 if (epgData && epgData.epg_listings && epgData.epg_listings.length > 0) {
                     const listings = epgData.epg_listings;
                     const now = Math.floor(Date.now() / 1000);
@@ -1107,6 +1093,37 @@ export class LivePlayer {
         return `/api/remux?url=${encodeURIComponent(url)}&audioCodecs=${encodeURIComponent(audioCodecs.join(','))}${selection}`;
     }
 
+    /** HLS session that keeps the video as it is and converts only the audio. */
+    async playCopySession(streamUrl, info, channel, generation) {
+        const playlistUrl = await this.startTranscodeSession(streamUrl, {
+            program: channel?.program || null,
+            videoMode: 'copy',
+            videoCodec: info?.video,
+            audioCodec: info?.audio,
+            audioChannels: info?.audioChannels,
+            videoHeight: info?.height
+        });
+        if (!playlistUrl || this.playbackGeneration !== generation) return false;
+        this.currentUrl = playlistUrl;
+        this.playHls(playlistUrl);
+        return true;
+    }
+
+    /** Some browsers can't decode a channel's original audio (e.g. HE-AAC): play it once more with converted audio. */
+    async onRemuxError() {
+        const failed = this.remux;
+        this.remux = null;
+        if (!failed || failed.generation !== this.playbackGeneration) {
+            return this.showError(t('playback_failed_try_selecting_the_channel_again'));
+        }
+        console.warn('[Player] Remuxed stream failed, converting the audio:', this.video.error?.message);
+        // Release the provider's connection first: many allow only one
+        this.video.removeAttribute('src');
+        this.video.load();
+        this.updateTranscodeStatus('transcoding', t('status_transcoding_audio'));
+        await this.playCopySession(failed.streamUrl, failed.info, failed.channel, failed.generation);
+    }
+
     /**
      * Play a raw TS stream without re-encoding.
      * iOS cannot play the open-ended fMP4 pipe from /api/remux, so it gets a
@@ -1114,20 +1131,8 @@ export class LivePlayer {
      */
     async playRemux(streamUrl, info, channel, generation) {
         this.getCaptionTracks().setProbe(info, streamUrl);
-        if (isIOS()) {
-            const playlistUrl = await this.startTranscodeSession(streamUrl, {
-                program: channel?.program || null,
-                videoMode: 'copy',
-                videoCodec: info?.video,
-                audioCodec: info?.audio,
-                audioChannels: info?.audioChannels,
-                videoHeight: info?.height
-            });
-            if (!playlistUrl || this.playbackGeneration !== generation) return false;
-            this.currentUrl = playlistUrl;
-            this.playHls(playlistUrl);
-            return true;
-        }
+        if (isIOS()) return this.playCopySession(streamUrl, info, channel, generation);
+        this.remux = { streamUrl, info, channel, generation };
         const remuxUrl = this.getRemuxUrl(streamUrl, info?.audioCodecs || (info?.audio ? [info.audio] : []), channel?.program);
         this.currentUrl = remuxUrl;
         this.getCaptionTracks().useNative();
@@ -1174,6 +1179,8 @@ export class LivePlayer {
         this.video.load();
 
         // Reset UI to idle state
+        const message = this.overlay.querySelector?.('.overlay-content'); // may still show an old error
+        if (message) message.innerHTML = `<p>${t('select_a_channel_to_start_watching')}</p>`;
         this.overlay.classList.remove('hidden'); // Show "Select a channel"
         this.controlsOverlay?.classList.add('hidden'); // Hide controls
         this.loadingSpinner?.classList.remove('show');
@@ -1222,6 +1229,7 @@ export class LivePlayer {
      * Show error overlay
      */
     showError(message) {
+        this.loadingSpinner?.classList.remove('show');
         this.overlay.classList.remove('hidden');
         this.overlay.querySelector('.overlay-content').innerHTML = `<p style="color: var(--color-error);">${message}</p>`;
     }
@@ -1230,7 +1238,9 @@ export class LivePlayer {
      * Handle keyboard shortcuts
      */
     handleKeyboard(e) {
-        if (document.activeElement.tagName === 'INPUT') return;
+        // On other pages these keys belong to that page (PageDown must not start a channel there)
+        if (window.app?.currentPage && window.app.currentPage !== 'live') return;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
 
         // Number entry: type a channel number (position in the visible list)
@@ -1249,7 +1259,8 @@ export class LivePlayer {
             case ' ':
             case 'k':
                 e.preventDefault();
-                this.video.paused ? this.video.play() : this.video.pause();
+                if (this.video.paused) this.video.play()?.catch?.(() => {});
+                else this.video.pause();
                 break;
             case 'f':
                 e.preventDefault();

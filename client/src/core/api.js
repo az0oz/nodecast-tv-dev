@@ -140,8 +140,7 @@ export const API = {
 
         // EPG
         epg: {
-            get: (sourceId) => API.request('GET', `/proxy/epg/${sourceId}`),
-            getForChannels: (sourceId, channelIds) => API.request('POST', `/proxy/epg/${sourceId}/channels`, { channelIds })
+            get: (sourceId) => API.request('GET', `/proxy/epg/${sourceId}`)
         },
 
         // Cache management

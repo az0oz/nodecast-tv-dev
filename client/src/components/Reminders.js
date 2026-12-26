@@ -92,6 +92,7 @@ export const Reminders = {
         const app = window.app;
         if (!app) return;
         app.navigateTo('live');
+        await app.channelList?.ensureLoaded?.();
         const channel = app.channelList?.channels?.find(c => c.id === r.channelId);
         if (channel) app.channelList.selectChannel({ channelId: channel.id });
     },

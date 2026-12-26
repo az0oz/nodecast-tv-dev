@@ -176,7 +176,7 @@ export class App {
         // Handle browser back/forward buttons
         window.addEventListener('popstate', (e) => {
             const page = e.state?.page || 'home';
-            this.navigateTo(page, false); // false = don't add to history
+            this.navigateTo(this.pages[page] ? page : 'home', false, { fromHistory: true });
         });
 
         // Initialize home page first (it's needed for channel list)
@@ -255,7 +255,7 @@ export class App {
 
             this.player.stop();
             this.pages.watch.stop();
-            await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+            await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
 
             localStorage.removeItem('authToken');
             window.location.replace('/login.html');
@@ -295,7 +295,16 @@ export class App {
         });
     }
 
-    navigateTo(pageName, replaceHistory = false) {
+    /** Sources or their content changed: reload what every page keeps in memory. */
+    async refreshLibrary() {
+        this.pages.movies?.invalidate();
+        this.pages.series?.invalidate();
+        await this.channelList.loadSources();
+        await this.channelList.loadChannels();
+        await this.epgGuide.loadEpg();
+    }
+
+    navigateTo(pageName, replaceHistory = false, { fromHistory = false } = {}) {
         if (!pageName) return;
         // Don't navigate if already on this page
         if (this.currentPage === pageName && !replaceHistory) {
@@ -303,7 +312,9 @@ export class App {
         }
 
         // Update browser history
-        if (replaceHistory) {
+        if (fromHistory) {
+            // Back/Forward: the browser already moved to this entry
+        } else if (replaceHistory) {
             // Replace current history entry (used on initial load)
             history.replaceState({ page: pageName }, '', `#${pageName}`);
         } else {
@@ -326,6 +337,7 @@ export class App {
             this.pages[this.currentPage].hide();
         }
 
+        if (this.currentPage !== pageName) this.previousPage = this.currentPage;
         this.currentPage = pageName;
 
         if (this.pages[pageName]?.show) {

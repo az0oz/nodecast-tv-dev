@@ -4,6 +4,7 @@
 
 import { API } from '../core/api.js';
 import { dateLocale, t, timeAgo } from '../core/i18n.js';
+import { escapeHtml } from '../utils/html.js';
 
 export class SettingsPage {
     constructor(app) {
@@ -273,7 +274,7 @@ export class SettingsPage {
             if (hwInfo.nvidia?.available) {
                 detected.push(`<div class="hw-info-item hw-available">
                     <span class="hw-badge">${t('nvidia')}</span>
-                    <span class="hw-name">${hwInfo.nvidia.name}</span>
+                    <span class="hw-name">${escapeHtml(hwInfo.nvidia.name)}</span>
                 </div>`);
             }
 
@@ -371,17 +372,17 @@ export class SettingsPage {
                 <tr>
                     <td>
                         <div style="display:flex;align-items:center;gap:8px;">
-                            <strong>${user.username}</strong>
+                            <strong>${escapeHtml(user.username)}</strong>
                             ${typeBadge}
                         </div>
                     </td>
-                    <td>${user.email || '<span class="hint">-</span>'}</td>
+                    <td>${escapeHtml(user.email) || '<span class="hint">-</span>'}</td>
                     <td>${roleBadge}</td>
                     <td>${totpBadge}</td>
                     <td>${user.createdAt ? new Date(user.createdAt).toLocaleDateString(dateLocale()) : 'N/A'}</td>
                     <td>
                         <button class="btn btn-sm btn-secondary" onclick="window.app.pages.settings.openEditUserModal(${user.id})">${t('edit')}</button>
-                        <button class="btn btn-sm btn-error" onclick="window.app.pages.settings.deleteUser(${user.id}, '${user.username}')">${t('delete')}</button>
+                        <button class="btn btn-sm btn-error" onclick="window.app.pages.settings.deleteUser(${user.id})">${t('delete')}</button>
                     </td>
                 </tr>
             `}).join('');
@@ -392,19 +393,14 @@ export class SettingsPage {
     }
 
     openEditUserModal(userId) {
-        console.log('openEditUserModal called with ID:', userId, 'Type:', typeof userId);
-        console.log('Current users list:', this.users);
 
         const user = this.users.find(u => u.id === userId);
         if (!user) {
             console.error('User not found in this.users cache!');
-            console.log('Available IDs:', this.users.map(u => u.id));
             return;
         }
-        console.log('User found:', user);
 
         const modal = document.getElementById('edit-user-modal');
-        console.log('Modal element:', modal);
         if (!modal) {
             console.error('CRITICAL: Modal element #edit-user-modal not found in DOM!');
             alert(t('error_modal_not_found_please_refresh_the_page'));
@@ -412,7 +408,6 @@ export class SettingsPage {
         }
 
         const isSSO = !!user.oidcId;
-        console.log('Is SSO user:', isSSO);
 
         // Populate form with null checks
         try {
@@ -422,7 +417,6 @@ export class SettingsPage {
             const editRole = document.getElementById('edit-role');
             const editPassword = document.getElementById('edit-password');
 
-            console.log('Form elements found:', { editId, editUsername, editEmail, editRole, editPassword });
 
             if (editId) editId.value = user.id;
             if (editUsername) editUsername.value = user.username;
@@ -453,9 +447,7 @@ export class SettingsPage {
             }
 
             // Show modal
-            console.log('Adding active class to modal...');
             modal.classList.add('active');
-            console.log('Modal classes after add:', modal.classList.toString());
 
             // Load 2FA status for this user
             this.loadUserTotpStatus(user.id);
@@ -478,7 +470,6 @@ export class SettingsPage {
 
             // Setup Close/Cancel handlers (once)
             this.setupModalHandlers(modal);
-            console.log('Modal should now be visible!');
         } catch (err) {
             console.error('Error populating modal:', err);
             alert(t('error_opening_edit_modal') + err.message);
@@ -529,7 +520,8 @@ export class SettingsPage {
     }
 
 
-    async deleteUser(userId, username) {
+    async deleteUser(userId) {
+        const username = this.users?.find(u => u.id === userId)?.username || '';
         if (!confirm(t('are_you_sure_you_want_to_delete_user_username', { username }))) {
             return;
         }

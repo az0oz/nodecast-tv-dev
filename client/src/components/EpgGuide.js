@@ -6,7 +6,7 @@
 import { Reminders } from './Reminders.js';
 import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
-import { escapeHtml } from '../utils/html.js';
+import { cssString, escapeHtml } from '../utils/html.js';
 import { proxiedImageUrl } from '../utils/imageUrl.js';
 import { debounce } from '../utils/timing.js';
 import { EpgMatch } from '../../../shared/epgMatch.js';
@@ -17,7 +17,6 @@ export class EpgGuide {
         this.container = document.getElementById('epg-grid');
         this.dateDisplay = document.getElementById('guide-date');
         this.prevBtn = document.getElementById('guide-prev');
-        this.nextBtn = document.getElementById('guide-next');
         this.nextBtn = document.getElementById('guide-next');
         this.groupSelect = document.getElementById('epg-group-select');
         this.searchInput = document.getElementById('epg-search');
@@ -168,12 +167,21 @@ export class EpgGuide {
     /**
      * Load EPG data (server-side caching)
      */
-    async loadEpg(forceRefresh = false) {
+    loadEpg(forceRefresh = false) {
+        const loading = this.loadingEpg = this.loadAndRender(forceRefresh).finally(() => {
+            if (this.loadingEpg === loading) this.loadingEpg = null;
+        });
+        return loading;
+    }
+
+    async loadAndRender(forceRefresh) {
         try {
             this.container.innerHTML = '<div class="loading"></div>';
             await this.fetchEpgData(forceRefresh);
             this.lastRefreshTime = new Date();
             this.render();
+            // Channel rows were drawn before the guide arrived
+            window.app?.channelList?.updateVisibleEpgInfo?.();
 
             // Start background refresh timer after initial load
             // This ensures EPG data stays fresh while the app is open
@@ -183,7 +191,7 @@ export class EpgGuide {
             this.container.innerHTML = `
         <div class="empty-state">
           <p>${t('error_loading_epg')}</p>
-          <p class="hint">${err.message}</p>
+          <p class="hint">${escapeHtml(err.message)}</p>
         </div>
       `;
         }
@@ -220,39 +228,14 @@ export class EpgGuide {
 
         const results = await Promise.all(fetchPromises);
 
-        // Merge results
-        this.channels = [];
-        this.programmes = [];
-
-        let hasData = false;
-        results.forEach(data => {
-            if (data) {
-                if (data.channels && data.channels.length > 0) {
-                    this.channels = this.channels.concat(data.channels);
-                }
-                if (data.programmes && data.programmes.length > 0) {
-                    this.programmes = this.programmes.concat(data.programmes);
-                }
-                if (data.channels || data.programmes) {
-                    hasData = true;
-                }
-            }
-        });
-
-        if (!hasData) {
+        // If every source failed, keep the guide that is already loaded
+        const loaded = results.filter(data => data && (data.channels || data.programmes));
+        if (!loaded.length) {
             throw new Error('Failed to load EPG data from any source');
         }
+        this.channels = loaded.flatMap(data => data.channels || []);
+        this.programmes = loaded.flatMap(data => data.programmes || []);
 
-        // Build secondary indexes for faster lookup
-        this.channelMap = new Map();
-        // Index by ID
-        this.channels.forEach(ch => {
-            this.channelMap.set(ch.id, ch);
-            // Also index by name (normalized) for fallback matching
-            if (ch.name) {
-                this.channelMap.set(ch.name.toLowerCase(), ch);
-            }
-        });
         // ID, exact name, then normalized name ("UK: BBC One FHD" = "BBC.One.HD.uk")
         this.programmesByChannel = EpgGuide.groupProgrammes(this.programmes);
         // Skip guide channels without programmes (providers list IDs with empty guides),
@@ -287,7 +270,11 @@ export class EpgGuide {
             if (!map.has(p.channelId)) map.set(p.channelId, []);
             map.get(p.channelId).push(p);
         }
-        for (const list of map.values()) list.sort((a, b) => new Date(a.start) - new Date(b.start));
+        for (const [id, list] of map) {
+            if (list.length < 2) continue;
+            // Parse each date once, not once per comparison
+            map.set(id, list.map(p => [new Date(p.start).getTime(), p]).sort((a, b) => a[0] - b[0]).map(([, p]) => p));
+        }
         return map;
     }
 
@@ -409,7 +396,7 @@ export class EpgGuide {
             }
 
             optionsHtml += `<option value="" ${currentValue === '' ? 'selected' : ''}>${t('all_groups')}</option>`;
-            optionsHtml += groups.map(g => `<option value="${g}" ${g === currentValue ? 'selected' : ''}>${g === 'Uncategorized' ? t('uncategorized') : g}</option>`).join('');
+            optionsHtml += groups.map(g => `<option value="${escapeHtml(g)}" ${g === currentValue ? 'selected' : ''}>${g === 'Uncategorized' ? t('uncategorized') : escapeHtml(g)}</option>`).join('');
 
             this.groupSelect.innerHTML = optionsHtml;
         } else if (this.groupSelect) {
@@ -498,14 +485,8 @@ export class EpgGuide {
         // Sync header corner width with actual sidebar width (handles CSS overrides)
         this.syncHeaderCornerWidth();
 
-        // Add now indicator and set up periodic refresh
+        // init() keeps the now line moving every minute
         this.updateNowIndicator();
-        // Clear any existing interval
-        if (this._nowIndicatorInterval) {
-            clearInterval(this._nowIndicatorInterval);
-        }
-        // Update indicator every 60 seconds
-        this._nowIndicatorInterval = setInterval(() => this.updateNowIndicator(), 60000);
     }
 
     /**
@@ -584,8 +565,7 @@ export class EpgGuide {
                     const start = new Date(p.start);
                     const stop = new Date(p.stop);
                     return start < this.endTime && stop > this.startTime;
-                })
-                .sort((a, b) => new Date(a.start) - new Date(b.start));
+                });
         }
 
         // Fallback values if EPG channel is missing
@@ -609,9 +589,9 @@ export class EpgGuide {
             <button class="favorite-btn ${isFavorite ? 'active' : ''}" title="${isFavorite ? t('remove_from_favorites') : t('add_to_favorites')}">
               ${isFavorite ? Icons.favorite : Icons.favoriteOutline}
             </button>
-            <img class="epg-channel-logo" src="${logo}" 
+            <img class="epg-channel-logo" src="${escapeHtml(logo)}" 
                  alt="" onerror="this.onerror=null;this.src='/img/placeholder.png'">
-            <span class="epg-channel-name">${name}</span>
+            <span class="epg-channel-name">${escapeHtml(name)}</span>
             <div class="resize-handle"></div>
           </div>
           <div class="epg-programs">
@@ -628,7 +608,7 @@ export class EpgGuide {
      */
     attachRowListeners(row) {
         // Program click handlers
-        row.querySelectorAll('.epg-program').forEach(prog => {
+        row.querySelectorAll('.epg-program[data-start]').forEach(prog => {
             prog.addEventListener('click', () => this.showProgramDetails({ ...prog.dataset, channelId: row.dataset.channelId }));
         });
 
@@ -637,11 +617,11 @@ export class EpgGuide {
             // Name/Logo click plays channel
             info.querySelector('.epg-channel-name')?.addEventListener('click', (e) => {
                 e.stopPropagation();
-                this.playChannel(info.querySelector('.epg-channel-name').textContent);
+                this.playChannel(row.dataset.channelId);
             });
             info.querySelector('.epg-channel-logo')?.addEventListener('click', (e) => {
                 e.stopPropagation();
-                this.playChannel(info.querySelector('.epg-channel-name').textContent);
+                this.playChannel(row.dataset.channelId);
             });
 
             // Favorite click
@@ -673,7 +653,7 @@ export class EpgGuide {
         }
 
         // Update DOM (All matching buttons in EPG)
-        const rows = this.container.querySelectorAll(`.epg-channel-row[data-channel-id="${channelId}"][data-source-id="${sourceId}"]`);
+        const rows = this.container.querySelectorAll(`.epg-channel-row[data-channel-id="${cssString(channelId)}"][data-source-id="${sourceId}"]`);
         rows.forEach(row => {
             const btn = row.querySelector('.favorite-btn');
             if (btn) {
@@ -756,7 +736,7 @@ export class EpgGuide {
         }
 
         // Update DOM (All instances in EPG)
-        const rows = this.container.querySelectorAll(`.epg-channel-row[data-channel-id="${channelId}"][data-source-id="${sourceId}"]`);
+        const rows = this.container.querySelectorAll(`.epg-channel-row[data-channel-id="${cssString(channelId)}"][data-source-id="${sourceId}"]`);
         rows.forEach(row => {
             const btn = row.querySelector('.favorite-btn');
             if (btn) {
@@ -805,8 +785,10 @@ export class EpgGuide {
         let currentPos = startTime.getTime();
 
         for (const prog of programmes) {
-            const progStart = Math.max(new Date(prog.start).getTime(), startTime.getTime());
+            // Two feeds can overlap: never start before the previous tile ends, or the row shifts
+            const progStart = Math.max(new Date(prog.start).getTime(), currentPos);
             const progEnd = Math.min(new Date(prog.stop).getTime(), endTime.getTime());
+            if (!(progEnd > progStart)) continue;
 
             // Fill gap if needed
             if (progStart > currentPos) {
@@ -820,11 +802,11 @@ export class EpgGuide {
             html += `
         <div class="epg-program ${isCurrent ? 'current' : ''}" 
              style="width: ${width}px;"
-             data-title="${prog.title || ''}"
-             data-description="${prog.description || ''}"
-             data-start="${prog.start}"
-             data-stop="${prog.stop}">
-          <div class="epg-program-title">${prog.title || t('unknown')}</div>
+             data-title="${escapeHtml(prog.title)}"
+             data-description="${escapeHtml(prog.description)}"
+             data-start="${escapeHtml(prog.start)}"
+             data-stop="${escapeHtml(prog.stop)}">
+          <div class="epg-program-title">${escapeHtml(prog.title || t('unknown'))}</div>
           <div class="epg-program-time">
             ${new Date(prog.start).toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })}
           </div>
@@ -963,17 +945,8 @@ export class EpgGuide {
     /**
      * Play channel from EPG
      */
-    async playChannel(channelName) {
-        // Find channel in channel list and play
-        if (window.app?.channelList) {
-            const channel = window.app.channelList.channels.find(c =>
-                c.name === channelName || c.tvgName === channelName
-            );
-            if (channel) {
-                await window.app.channelList.selectChannel({ channelId: channel.id });
-                // Switch to live TV page
-                document.querySelector('[data-page="live"]').click();
-            }
-        }
+    async playChannel(channelId) {
+        window.app.navigateTo('live');
+        await window.app.channelList.selectChannel({ channelId });
     }
 }

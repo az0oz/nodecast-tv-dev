@@ -7,6 +7,8 @@ import { API } from '../core/api.js';
 import { Icons } from '../core/icons.js';
 import { VodDuration } from '../player/VodDuration.js';
 import { t } from '../core/i18n.js';
+import { escapeHtml } from '../utils/html.js';
+import { proxiedImageUrl } from '../utils/imageUrl.js';
 
 export class MoviesPage {
     constructor(app) {
@@ -85,6 +87,13 @@ export class MoviesPage {
         // Page is hidden
     }
 
+    /** Sources or content changed: load again on the next visit (or now, if this page is open). */
+    invalidate() {
+        this.sources = [];
+        this.movies = [];
+        if (this.app.currentPage === 'movies') this.show();
+    }
+
     async loadFavorites() {
         try {
             const favs = await API.favorites.getAll(null, 'movie');
@@ -113,9 +122,10 @@ export class MoviesPage {
     }
 
     async loadCategories() {
+        const request = this.categoriesRequest = (this.categoriesRequest || 0) + 1;
         try {
             this.categories = [];
-            this.hiddenCategoryIds = new Set(); // Track hidden categories
+            this.hiddenCategoryIds = new Set();
             this.categorySelect.innerHTML = '<option value="">' + t('all_categories') + '</option>';
 
             const sourceId = this.sourceSelect.value;
@@ -137,6 +147,7 @@ export class MoviesPage {
                 }
             }
 
+            if (request !== this.categoriesRequest) return;
             for (const source of sourcesToLoad) {
                 try {
                     const cats = await API.proxy.xtream.vodCategories(source.id);
@@ -153,6 +164,7 @@ export class MoviesPage {
                 }
             }
 
+            if (request !== this.categoriesRequest) return;
             // Populate dropdown
             this.categories.forEach(c => {
                 const option = document.createElement('option');
@@ -166,12 +178,13 @@ export class MoviesPage {
     }
 
     async loadMovies() {
+        // A newer choice replaces a load still running, so results never mix
+        const request = this.loadRequest = (this.loadRequest || 0) + 1;
+        const loaded = [];
         this.isLoading = true;
         this.container.innerHTML = '<div class="loading"><div class="loading-spinner"></div></div>';
 
         try {
-            this.movies = [];
-
             const sourceId = this.sourceSelect.value;
             const categoryValue = this.categorySelect.value;
 
@@ -187,8 +200,8 @@ export class MoviesPage {
                         const [catSourceId, categoryId] = categoryValue.split(':');
                         if (parseInt(catSourceId) === source.id) {
                             catId = categoryId;
-                        } else if (sourceId) {
-                            continue; // Skip this source if category is from different source
+                        } else {
+                            continue; // the category belongs to another source
                         }
                     }
 
@@ -200,7 +213,7 @@ export class MoviesPage {
                             if (this.hiddenCategoryIds && this.hiddenCategoryIds.has(`${source.id}:${m.category_id}`)) {
                                 return;
                             }
-                            this.movies.push({
+                            loaded.push({
                                 ...m,
                                 sourceId: source.id,
                                 id: `${source.id}:${m.stream_id}`
@@ -212,13 +225,15 @@ export class MoviesPage {
                 }
             }
 
+            if (request !== this.loadRequest) return;
+            this.movies = loaded;
             console.log(`[Movies] Total loaded: ${this.movies.length} movies`);
             this.filterAndRender();
         } catch (err) {
             console.error('Error loading movies:', err);
             this.container.innerHTML = '<div class="empty-state"><p>' + t('error_loading_movies') + '</p></div>';
         } finally {
-            this.isLoading = false;
+            if (request === this.loadRequest) this.isLoading = false;
         }
     }
 
@@ -258,7 +273,8 @@ export class MoviesPage {
             this.renderNextBatch();
         }
 
-        // Start observing loader
+        // Start observing loader (the previous one is gone)
+        this.observer.disconnect();
         this.observer.observe(loader);
     }
 
@@ -266,8 +282,6 @@ export class MoviesPage {
         const start = this.currentBatch * this.batchSize;
         const end = start + this.batchSize;
         const batch = this.filteredMovies.slice(start, end);
-
-        console.log(`[Movies] Rendering batch ${this.currentBatch}: ${batch.length} cards (${start}-${end})`);
 
         if (batch.length === 0) {
             const loader = this.container.querySelector('.movies-loader');
@@ -283,15 +297,15 @@ export class MoviesPage {
             card.dataset.movieId = movie.stream_id;
             card.dataset.sourceId = movie.sourceId;
 
-            const poster = movie.stream_icon || movie.cover || '/img/placeholder.png';
+            const poster = proxiedImageUrl(movie.stream_icon || movie.cover);
             const year = movie.year || movie.releaseDate?.substring(0, 4) || '';
-            const rating = movie.rating ? `${Icons.star} ${movie.rating}` : '';
+            const rating = movie.rating ? `${Icons.star} ${escapeHtml(movie.rating)}` : '';
 
             const isFav = this.favoriteIds.has(`${movie.sourceId}:${movie.stream_id}`);
 
             card.innerHTML = `
                 <div class="movie-poster">
-                    <img src="${poster}" alt="${movie.name}" 
+                    <img src="${escapeHtml(poster)}" alt="${escapeHtml(movie.name)}" 
                          onerror="this.onerror=null;this.src='/img/placeholder.png'" loading="lazy">
                     <div class="movie-play-overlay">
                         <span class="play-icon">${Icons.play}</span>
@@ -301,9 +315,9 @@ export class MoviesPage {
                     </button>
                 </div>
                 <div class="movie-info">
-                    <div class="movie-title">${movie.name}</div>
+                    <div class="movie-title">${escapeHtml(movie.name)}</div>
                     <div class="movie-meta">
-                        ${year ? `<span>${year}</span>` : ''}
+                        ${year ? `<span>${escapeHtml(year)}</span>` : ''}
                         ${rating ? `<span>${rating}</span>` : ''}
                     </div>
                 </div>

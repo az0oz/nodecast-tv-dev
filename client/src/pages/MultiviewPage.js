@@ -216,7 +216,9 @@ export class MultiviewPage {
         this.audioMode = saved.audioMode;
         this.orientation = saved.orientation;
         this.renderTiles();
+        const visit = this.visit = (this.visit || 0) + 1;
         await this.loadLimits();
+        if (visit !== this.visit) return; // left the page: don't start streams nobody watches
         saved.channels.forEach((ch, i) => { if (ch) this.playInTile(i, ch); });
     }
 
@@ -225,6 +227,7 @@ export class MultiviewPage {
     }
 
     hide() {
+        this.visit = (this.visit || 0) + 1;
         this.exitScreenMode();
         this.tiles.forEach((_, i) => this.stopTile(i));
     }
@@ -500,7 +503,9 @@ export class MultiviewPage {
         this.syncPlayIcon(i);
     }
 
-    async pickChannelForTile(i) {
+    async pickChannelForTile(index) {
+        const tile = this.tiles[index];
+        const at = () => this.tiles.indexOf(tile); // -1 once the layout was rebuilt
         const modal = document.getElementById('modal');
         document.getElementById('modal-title').textContent = t('add_channel_2');
         const body = document.getElementById('modal-body');
@@ -523,14 +528,14 @@ export class MultiviewPage {
                 // Channels only: skips movies, series and the guide (much faster)
                 const data = await API.search(input.value, { limit: 20, types: 'channels' }).catch(() => ({ channels: [] }));
                 if (id !== requestId) return; // a newer search is on its way
-                const full = (c) => !!MultiviewPage.limitMessage(this.tiles, i, { sourceId: c.sourceId }, this.limits);
+                const full = (c) => !!MultiviewPage.limitMessage(this.tiles, at(), { sourceId: c.sourceId }, this.limits);
                 results.innerHTML = (data.channels || []).map((c, idx) =>
-                    `<button class="mv-result${full(c) ? ' mv-result-full' : ''}" data-idx="${idx}">${escapeHtml(c.name)} <span class="hint">${escapeHtml(c.sourceName || '')}${full(c) ? ' · stream limit reached' : ''}</span></button>`).join('')
+                    `<button class="mv-result${full(c) ? ' mv-result-full' : ''}" data-idx="${idx}">${escapeHtml(c.name)} <span class="hint">${escapeHtml(c.sourceName || '')}${full(c) ? ' · ' + t('stream_limit_reached') : ''}</span></button>`).join('')
                     || '<p class="hint">' + t('no_channels') + '</p>';
                 results.querySelectorAll('.mv-result').forEach(b => b.addEventListener('click', () => {
                     const c = data.channels[Number(b.dataset.idx)];
                     close();
-                    this.playInTile(i, { sourceId: c.sourceId, streamId: String(c.id), name: c.name, icon: c.icon });
+                    this.playInTile(at(), { sourceId: c.sourceId, streamId: String(c.id), name: c.name, icon: c.icon });
                     this.saveLayout();
                 }));
             }, 200);
@@ -543,23 +548,24 @@ export class MultiviewPage {
     }
 
     async playInTile(i, channel) {
-        const t = this.tiles[i];
-        if (!t) return;
+        const tile = this.tiles[i];
+        if (!tile) return;
         const blocked = MultiviewPage.limitMessage(this.tiles, i, channel, this.limits);
         if (blocked) {
-            t.player.stop();
-            t.channel = channel;
+            tile.player.stop();
+            tile.channel = channel;
             this.updateTile(i, blocked);
             return;
         }
-        t.channel = channel;
+        tile.channel = channel;
         this.updateTile(i);
         this.setLoading(i, true);
         this.applyAudio();
         try {
-            await t.player.play(channel);
+            await tile.player.play(channel);
         } catch (err) {
-            if (err.name !== 'AbortError') this.setStatus(i, t('unavailable_message', { message: err.message }));
+            // the tile may have moved meanwhile
+            if (err.name !== 'AbortError') this.setStatus(this.tiles.indexOf(tile), t('unavailable_message', { message: err.message }));
         }
     }
 }

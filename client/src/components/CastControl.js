@@ -81,7 +81,9 @@ export const CastControl = {
             ? CastControl.active.media
             : CastControl.describeMedia(kind, player);
         const modal = document.getElementById('modal');
-        const body = document.getElementById('modal-body');
+        // Own container: the dialog may show something else by the time a search answers
+        const body = document.createElement('div');
+        document.getElementById('modal-body').replaceChildren(body);
         const footer = document.getElementById('modal-footer');
         document.getElementById('modal-title').textContent = t('cast_to_tv');
         footer.innerHTML = '<button class="btn btn-ghost" id="cast-refresh">' + t('search_again') + '</button><button class="btn btn-secondary" id="modal-close">' + t('close') + '</button>';
@@ -98,7 +100,7 @@ export const CastControl = {
 
         let busy = false;
         const render = async () => {
-            if (busy) return;
+            if (busy || !body.isConnected) return;
             let devices = [];
             try {
                 devices = await API.request('GET', '/cast/devices');
@@ -136,7 +138,7 @@ export const CastControl = {
         };
         body.innerHTML = '<p class="hint">' + t('searching_for_tvs') + '</p>';
         await render();
-        timer = setInterval(() => { if (modal.classList.contains('active')) render(); else clearInterval(timer); }, 4000);
+        timer = setInterval(() => { if (body.isConnected && modal.classList.contains('active')) render(); else clearInterval(timer); }, 4000);
     },
 
     /** Stop local playback so the provider connection is free for the TV. */
@@ -167,6 +169,8 @@ export const CastControl = {
         try {
             await API.request('POST', '/cast/play', { deviceId: a.deviceId, ...media });
         } catch (err) {
+            // Stopped, or another channel was picked meanwhile: that one decides what is shown
+            if (CastControl.active !== a || a.media !== media) return;
             a.status = { text: t('couldn_t_switch_message', { message: err.message }), playing: false, failed: true };
             CastControl.render();
         }
@@ -272,6 +276,14 @@ export const CastControl = {
             b.title = a ? t('casting_to_name', { name: a.name }) : t('cast_to_tv');
         });
 
+        // The status poll renders every 3 seconds: only touch the page when something changed,
+        // and never while the volume slider is being dragged
+        const page = window.app?.currentPage;
+        const view = a && JSON.stringify([a.name, a.kind, a.media, a.status, a.volume, page]);
+        if (a && view === CastControl.view && document.querySelector('.cast-screen')) return;
+        if (a && document.querySelector('.cast-screen [data-cast="volume"]:active, .cast-bar [data-cast]:active')) return;
+        CastControl.view = view;
+
         // In-player screen
         document.querySelectorAll('.cast-screen').forEach(el => el.remove());
         if (a) {
@@ -295,7 +307,6 @@ export const CastControl = {
 
         // Bar on other pages
         let bar = document.getElementById('cast-bar');
-        const page = window.app?.currentPage;
         const onPlayerPage = a && ((a.kind === 'live' && page === 'live') || (a.kind !== 'live' && page === 'watch'));
         if (!a || onPlayerPage) {
             bar?.classList.add('hidden');

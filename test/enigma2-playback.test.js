@@ -85,7 +85,7 @@ function navigationFixture(f) {
     vm.runInNewContext(browserSource('pages/LivePage.js'), f.context);
     const app = Object.create(f.context.window.TestApp.prototype);
     app.player = f.player;
-    app.channelList = { channels: [{}] };
+    app.channelList = { channels: [{}], ensureLoaded: async () => {} };
     app.pages = { live: new f.context.window.LivePage(app) };
     app.currentPage = 'live';
     return app;

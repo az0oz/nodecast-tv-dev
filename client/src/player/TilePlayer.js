@@ -24,6 +24,28 @@ export class TilePlayer {
         this.stopped = true; // nothing playing: Play must start the stream again
         this.probe = new PlaybackProbe(fetch);
         this.sessions = new PlaybackSessions(true);
+        // Remuxed streams report failures only on the video element
+        video.addEventListener?.('error', () => {
+            if (this.stopped || this.hls || !video.error || !video.getAttribute('src')) return;
+            this.onRemuxError();
+        });
+    }
+
+    /** The browser can't decode the original audio: play it once more with converted audio. */
+    async onRemuxError() {
+        const gen = this.generation, retry = this.retryRemux;
+        this.retryRemux = null;
+        try {
+            if (!retry) throw new Error('stream failed');
+            // Release the provider's connection first: many allow only one
+            this.video.removeAttribute('src');
+            this.video.load();
+            await retry();
+        } catch (err) {
+            if (gen !== this.generation) return;
+            this.stopped = true;
+            this.hooks.onError?.(t('stream_interrupted_retry'));
+        }
     }
 
     /** Tile status text for an hls.js error (shown as soon as the provider refuses). Pure for tests. */
@@ -86,6 +108,16 @@ export class TilePlayer {
         this.stop();
         this.stopped = false;
         const gen = ++this.generation;
+        try {
+            await this.start(channel, gen);
+        } catch (err) {
+            if (gen !== this.generation) return; // stopped or switched meanwhile
+            this.stopped = true; // Play starts the stream again
+            throw err;
+        }
+    }
+
+    async start(channel, gen) {
         const settings = this.loadPlayerSettings();
         const format = settings.streamFormat || 'm3u8';
         const { url } = await API.request('GET',
@@ -107,11 +139,18 @@ export class TilePlayer {
             if (refused) {
                 this.hooks.onStatus?.('probing', '');
                 this.hooks.onError?.(refused);
+                this.stopped = true; // holds no provider connection; Play tries again
                 return; // don't start a transcode that can only retry against a 403
             }
         }
 
         const plan = TilePlayer.choosePlaybackMode(info, settings);
+        this.retryRemux = plan.mode === 'remux'
+            ? () => this.playPlan({ mode: 'transcode', videoMode: 'copy' }, url, info, channel, gen) : null;
+        await this.playPlan(plan, url, info, channel, gen);
+    }
+
+    async playPlan(plan, url, info, channel, gen) {
         this.hooks.onStatus?.(...TilePlayer.statusFor(plan));
 
         if (plan.mode === 'transcode') {

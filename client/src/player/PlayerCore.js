@@ -40,6 +40,27 @@ export const PlayerCore = {
         }
     },
 
+    /** Copy a stream link, with brief feedback on the button. */
+    async copyStreamUrl(url, button) {
+        if (!url) return;
+        const link = url.startsWith('/') ? window.location.origin + url : url;
+        try {
+            // Only available on HTTPS and localhost
+            await navigator.clipboard.writeText(link);
+        } catch {
+            prompt(t('copy_this_url'), link);
+            return;
+        }
+        if (!button || button.dataset.copied) return;
+        const label = button.innerHTML;
+        button.dataset.copied = '1';
+        button.textContent = t('copied');
+        setTimeout(() => {
+            button.innerHTML = label;
+            delete button.dataset.copied;
+        }, 1500);
+    },
+
     nextSpeed(current) {
         const i = PlayerCore.SPEEDS.indexOf(current);
         return PlayerCore.SPEEDS[(i + 1) % PlayerCore.SPEEDS.length] ?? 1;

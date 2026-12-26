@@ -44,11 +44,14 @@ export const Parental = {
         if (!Parental.state.enabled || Parental.isUnlocked()) return true;
         let locked = Parental.isLockedByKeywords(item.names || [], Parental.state.keywords);
         if (!locked && item.sourceId && item.itemId) {
-            const q = new URLSearchParams({ sourceId: item.sourceId, itemId: item.itemId });
+            const q = new URLSearchParams({ sourceId: item.sourceId, itemId: item.itemId, type: item.type || 'live' });
             const res = await API.request('GET', `/parental/check?${q}`).catch(() => ({ locked: false }));
             locked = !!res.locked;
         }
-        return locked ? Parental.promptForPin() : true;
+        if (!locked) return true;
+        // Several tiles can ask at once: one dialog answers them all
+        Parental.prompting ||= Parental.promptForPin().finally(() => { Parental.prompting = null; });
+        return Parental.prompting;
     },
 
     promptForPin() {
@@ -146,10 +149,23 @@ export const Parental = {
             const ok = await Parental.ensureAllowed({
                 names: [content?.title, content?.seriesName, content?.subtitle],
                 sourceId: content?.sourceId,
-                itemId: isMovie ? content?.id : content?.seriesId
+                itemId: isMovie ? content?.id : content?.seriesId,
+                type: isMovie ? 'movie' : 'series'
             });
             if (!ok) return;
             return origWatch(content, ...rest);
+        };
+        const multiview = app.pages.multiview;
+        const origTile = multiview.playInTile.bind(multiview);
+        multiview.playInTile = async function (i, channel) {
+            const tile = multiview.tiles[i];
+            const ok = await Parental.ensureAllowed({ names: [channel?.name, channel?.groupTitle], sourceId: channel?.sourceId, itemId: channel?.streamId, type: 'live' });
+            // the tile may have moved, or the page closed, while the PIN was typed
+            const at = multiview.tiles.indexOf(tile);
+            if (!ok || at < 0 || (app.currentPage && app.currentPage !== 'multiview')) return;
+            const playing = origTile(at, channel);
+            multiview.saveLayout(); // callers saved before the channel was in its tile
+            return playing;
         };
         Promise.all([Parental.ready, settingsReady]).then(() => Parental.renderSettings(app.currentUser?.role === 'admin'));
     }

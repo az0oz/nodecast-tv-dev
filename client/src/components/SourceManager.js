@@ -21,6 +21,8 @@ export class SourceManager {
         this.originalHiddenSet = new Set(); // Set of hidden item keys (state when loaded)
         this.expandedGroups = new Set(); // Set of expanded group IDs
         this.searchQuery = ''; // Search filter for content browser
+        this.lastSyncs = new Map(); // sourceId -> time of its last successful sync
+        this.syncing = false;
 
         this.init();
     }
@@ -264,7 +266,7 @@ export class SourceManager {
         const nameField = `
       <div class="form-group">
         <label for="source-name">${t('name')}</label>
-        <input type="text" id="source-name" class="form-input" placeholder="${t('my_source')}" value="${source.name || ''}">
+        <input type="text" id="source-name" class="form-input" placeholder="${t('my_source')}" value="${escapeHtml(source.name)}">
       </div>
     `;
 
@@ -273,7 +275,7 @@ export class SourceManager {
         <label for="source-url">${type === 'xtream' ? t('server_url') : t('url')}</label>
         <input type="text" id="source-url" class="form-input" 
                placeholder="${type === 'xtream' ? 'http://server.com:port' : 'https://example.com/playlist.m3u'}" 
-               value="${source.url || ''}">
+               value="${escapeHtml(source.url)}">
       </div>
     `;
 
@@ -283,12 +285,12 @@ export class SourceManager {
         ${urlField}
         <div class="form-group">
           <label for="source-username">${t('username')}</label>
-          <input type="text" id="source-username" class="form-input" value="${source.username || ''}">
+          <input type="text" id="source-username" class="form-input" value="${escapeHtml(source.username)}">
         </div>
         <div class="form-group">
           <label for="source-password">${t('password')}</label>
           <input type="password" id="source-password" class="form-input" 
-                 value="${source.password && !source.password.includes('•') ? source.password : ''}">
+                 value="${source.password && !source.password.includes('•') ? escapeHtml(source.password) : ''}">
         </div>
       `;
         }
@@ -350,15 +352,10 @@ export class SourceManager {
                 }
             }
 
-            await API.sources.create({ type, name, url, username, password, zapBeforeStreaming, zapDelay });
+            const created = await API.sources.create({ type, name, url, username, password, zapBeforeStreaming, zapDelay });
             document.getElementById('modal').classList.remove('active');
+            if (created?.id) this.lastSyncs.set(created.id, 0); // its first sync refreshes the lists
             await this.loadSources();
-
-            // Refresh channel list
-            if (window.app?.channelList) {
-                await window.app.channelList.loadSources();
-                await window.app.channelList.loadChannels();
-            }
         } catch (err) {
             alert(t('error_adding_source') + err.message);
         }
@@ -404,11 +401,7 @@ export class SourceManager {
         try {
             await API.sources.delete(id);
             await this.loadSources();
-
-            if (window.app?.channelList) {
-                await window.app.channelList.loadSources();
-                await window.app.channelList.loadChannels();
-            }
+            await window.app?.refreshLibrary();
         } catch (err) {
             alert(t('error_deleting_source') + err.message);
         }
@@ -421,6 +414,7 @@ export class SourceManager {
         try {
             await API.sources.toggle(id);
             await this.loadSources();
+            await window.app?.refreshLibrary();
         } catch (err) {
             alert(t('error_toggling_source') + err.message);
         }
@@ -488,7 +482,7 @@ export class SourceManager {
 
             // 2. Poll for completion
             let retries = 0;
-            const maxRetries = 60; // 60 seconds timeout
+            const maxRetries = 600; // 10 minutes: large providers take over a minute
 
             while (retries < maxRetries) {
                 await new Promise(r => setTimeout(r, 1000)); // Wait 1s
@@ -514,34 +508,17 @@ export class SourceManager {
             // Clear cache for this source first
             await API.proxy.cache.clear(id);
 
-            if (type === 'epg') {
-                // Force refresh EPG data
-                if (window.app?.epgGuide) {
-                    await window.app.epgGuide.loadEpg(true);
-                }
-                alert(t('epg_data_synced_and_refreshed'));
-            } else if (type === 'xtream') {
-                // Re-fetch xtream data by reloading channels
-                if (window.app?.channelList) {
-                    await window.app.channelList.loadChannels();
-                }
-                alert(t('xtream_data_synced_and_refreshed'));
-            } else if (type === 'm3u') {
-                // Re-fetch M3U data by reloading channels
-                if (window.app?.channelList) {
-                    await window.app.channelList.loadChannels();
-                }
-                alert(t('m3u_playlist_synced_and_refreshed'));
-            }
-
-            if (btn) {
-                btn.disabled = false;
-                const icon = btn.querySelector('.icon');
-                if (icon) icon.classList.remove('spin');
-            }
+            await window.app?.refreshLibrary();
+            alert(t({ epg: 'epg_data_synced_and_refreshed', m3u: 'm3u_playlist_synced_and_refreshed' }[type] || 'xtream_data_synced_and_refreshed'));
         } catch (err) {
             console.error('Error refreshing source:', err);
             alert(t('refresh_failed') + err.message);
+        } finally {
+            const btn = document.querySelector(`.source-item[data-id="${id}"] [data-action="refresh"]`);
+            if (btn) {
+                btn.disabled = false;
+                btn.querySelector('.icon')?.classList.remove('spin');
+            }
         }
     }
 
@@ -642,7 +619,7 @@ export class SourceManager {
             select.innerHTML = '<option value="">' + t('select_a_source') + '</option>';
 
             sources.filter(s => s.type === 'xtream' || s.type === 'm3u').forEach(source => {
-                select.innerHTML += `<option value="${source.id}">${source.name} (${source.type})</option>`;
+                select.innerHTML += `<option value="${source.id}">${escapeHtml(source.name)} (${source.type})</option>`;
             });
         } catch (err) {
             console.error('Error loading content sources:', err);
@@ -660,7 +637,7 @@ export class SourceManager {
      */
     async loadContentTree(sourceId) {
         this.contentTree.innerHTML = '<p class="hint">' + t('loading') + '</p>';
-        this.treeData = { type: 'channels', sourceId, groups: [] };
+        const tree = this.treeData = { type: 'channels', sourceId, groups: [] };
         this.expandedGroups.clear();
 
         try {
@@ -683,6 +660,7 @@ export class SourceManager {
 
             // Get currently hidden items
             const hiddenItems = await API.channels.getHidden(sourceId);
+            if (this.treeData !== tree) return; // another source or type was picked meanwhile
             this.hiddenSet = new Set(hiddenItems.map(h => `${h.item_type}:${h.item_id}`));
             this.originalHiddenSet = new Set(this.hiddenSet); // Track original state for diffing
 
@@ -804,7 +782,7 @@ export class SourceManager {
                     <label class="checkbox-label channel-item" title="${escapeHtml(item.name)}">
                         <input type="checkbox" class="channel-checkbox" 
                                data-type="${item.type}" 
-                               data-id="${item.id}" 
+                               data-id="${escapeHtml(item.id)}" 
                                data-source-id="${this.treeData.sourceId}" 
                                ${!itemHidden ? 'checked' : ''}>
                         <span class="channel-name">${escapeHtml(item.name)}</span>
@@ -884,7 +862,7 @@ export class SourceManager {
      */
     async loadMovieCategoriesTree(sourceId) {
         this.contentTree.innerHTML = '<p class="hint">' + t('loading_movie_categories') + '</p>';
-        this.treeData = { type: 'movies', sourceId, groups: [] };
+        const tree = this.treeData = { type: 'movies', sourceId, groups: [] };
 
         try {
             const source = await API.sources.getById(sourceId);
@@ -902,6 +880,7 @@ export class SourceManager {
             }
 
             const hiddenItems = await API.channels.getHidden(sourceId);
+            if (this.treeData !== tree) return; // another source or type was picked meanwhile
             this.hiddenSet = new Set(hiddenItems.map(h => `${h.item_type}:${h.item_id}`));
             this.originalHiddenSet = new Set(this.hiddenSet); // Track original state
 
@@ -941,7 +920,7 @@ export class SourceManager {
      */
     async loadSeriesCategoriesTree(sourceId) {
         this.contentTree.innerHTML = '<p class="hint">' + t('loading_series_categories') + '</p>';
-        this.treeData = { type: 'series', sourceId, groups: [] };
+        const tree = this.treeData = { type: 'series', sourceId, groups: [] };
 
         try {
             const source = await API.sources.getById(sourceId);
@@ -959,6 +938,7 @@ export class SourceManager {
             }
 
             const hiddenItems = await API.channels.getHidden(sourceId);
+            if (this.treeData !== tree) return; // another source or type was picked meanwhile
             this.hiddenSet = new Set(hiddenItems.map(h => `${h.item_type}:${h.item_id}`));
             this.originalHiddenSet = new Set(this.hiddenSet); // Track original state
 
@@ -996,6 +976,10 @@ export class SourceManager {
         const key = `${itemType}:${itemId}`;
         if (isVisible) {
             this.hiddenSet.delete(key);
+            // Its group can't stay hidden as a whole: hiding the group on save would hide this item too
+            const parentId = checkbox.closest('.content-group')?.dataset.groupId;
+            const parent = this.treeData.groups.find(g => g.id === parentId);
+            if (parent?.categoryId) this.hiddenSet.delete(`group:${parent.categoryId}`);
         } else {
             this.hiddenSet.add(key);
         }
@@ -1019,8 +1003,9 @@ export class SourceManager {
      * Toggle all children of a group (LOCAL STATE ONLY - use Save to persist)
      */
     toggleGroupChildren(groupCb) {
-        const groupName = groupCb.dataset.id;
-        const group = this.treeData.groups.find(g => g.name === groupName);
+        // By ID (names repeat), and only what a search shows: hidden matches must not change unseen
+        const groupId = groupCb.closest('.content-group').dataset.groupId;
+        const group = this.getFilteredGroups().find(g => g.id === groupId);
         if (!group) return;
 
         const isChecked = groupCb.checked;
@@ -1033,8 +1018,9 @@ export class SourceManager {
             groupItemType = 'series_category';
         }
 
-        // Update state for the GROUP itself (if it has a categoryId)
-        if (group.categoryId) {
+        // Update state for the GROUP itself (if it has a categoryId and is toggled as a whole)
+        const whole = group.items.length === this.treeData.groups.find(g => g.id === groupId).items.length;
+        if (group.categoryId && (whole || isChecked)) {
             const groupKey = `${groupItemType}:${group.categoryId}`;
             if (isChecked) {
                 this.hiddenSet.delete(groupKey);
@@ -1109,10 +1095,7 @@ export class SourceManager {
 
             // Sync Channel List
             try {
-                if (window.app?.channelList?.loadHiddenItems) {
-                    await window.app.channelList.loadHiddenItems();
-                    window.app.channelList.render();
-                }
+                await window.app?.refreshLibrary();
             } catch (e) {
                 console.warn('[SourceManager] Channel list sync failed:', e);
             }
@@ -1270,22 +1253,7 @@ export class SourceManager {
 
             // Sync Channel List (don't block on this)
             try {
-                if (window.app?.channelList) {
-                    // Start with hidden items sync which is fast
-                    if (window.app.channelList.loadHiddenItems) {
-                        await window.app.channelList.loadHiddenItems();
-                    }
-
-                    // If we modified the currently active source, reload it fully to get fresh categories
-                    if (window.app.channelList.currentSourceId &&
-                        String(window.app.channelList.currentSourceId) === String(this.contentSourceSelect.value)) {
-                        console.log('[SourceManager] Reloading active source in ChannelList...');
-                        await window.app.channelList.loadSource(window.app.channelList.currentSourceId);
-                    } else {
-                        // Otherwise just render to reflect hidden item changes
-                        window.app.channelList.render();
-                    }
-                }
+                await window.app?.refreshLibrary();
             } catch (e) {
                 console.warn('[SourceManager] Channel list sync failed:', e);
             }
@@ -1309,20 +1277,37 @@ export class SourceManager {
     }
 
     /**
-     * Poll sync status periodically
+     * Follow sync status while Settings is open or a source is still syncing. When a sync
+     * finishes, the channel list, guide, movies and series are loaded again.
      */
     async pollSyncStatus() {
         const poll = async () => {
-            try {
-                const statuses = await API.sources.getStatus();
-                this.updateSyncStatus(statuses);
-            } catch (err) {
-                console.warn('Error polling sync status:', err);
+            if (!document.hidden && (this.syncing || window.app?.currentPage === 'settings')) {
+                try {
+                    const statuses = await API.sources.getStatus();
+                    this.updateSyncStatus(statuses);
+                    if (this.trackFinishedSyncs(statuses)) await window.app?.refreshLibrary();
+                } catch (err) {
+                    console.warn('Error polling sync status:', err);
+                }
             }
             // Poll every 3 seconds
             this.syncPollTimeout = setTimeout(poll, 3000);
         };
         poll();
+    }
+
+    /** True when a source finished syncing since the last call. */
+    trackFinishedSyncs(statuses) {
+        const all = (Array.isArray(statuses) ? statuses : []).filter(s => s.type === 'all');
+        this.syncing = all.some(s => s.status === 'syncing');
+        let finished = false;
+        for (const s of all) {
+            if (s.status !== 'success') continue;
+            if (this.lastSyncs.has(s.source_id) && this.lastSyncs.get(s.source_id) !== s.last_sync) finished = true;
+            this.lastSyncs.set(s.source_id, s.last_sync);
+        }
+        return finished;
     }
 
     /**
@@ -1336,7 +1321,6 @@ export class SourceManager {
 
         document.querySelectorAll('.source-item').forEach(item => {
             const id = parseInt(item.dataset.id);
-            const status = statuses.find(s => s.source_id === id); // We might have multiple statuses (live, vod, epg) for one source
 
             // Just check if ANY sync is active/failed for this source
             const sourceStatuses = statuses.filter(s => s.source_id === id);
