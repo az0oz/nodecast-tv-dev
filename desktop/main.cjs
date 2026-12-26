@@ -7,7 +7,7 @@
  *   from it and phones can connect to it, exactly like the server version.
  * - Closing the window keeps nodecast running in the tray; "Quit" in the tray stops it.
  */
-const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, screen } = require('electron');
 const childProcess = require('child_process');
 const fs = require('fs');
 const net = require('net');
@@ -149,6 +149,16 @@ function stopChildProcesses() {
 // ---------------------------------------------------------------------------
 // Window
 // ---------------------------------------------------------------------------
+/** Compares origins: "http://127.0.0.1:3000.example.com" only starts like our address. */
+function isOwnPage(url) {
+    try { return !!serverUrl && new URL(url).origin === new URL(serverUrl).origin; } catch { return false; }
+}
+
+/** Only web links: file: or app links from provider data must not start programs. */
+function openInBrowser(url) {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+}
+
 function createWindow() {
     const state = loadWindowState();
     mainWindow = new BrowserWindow({
@@ -172,13 +182,13 @@ function createWindow() {
 
     // Links to other sites (TMDB, provider pages) open in the normal browser
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-        if (!serverUrl || !url.startsWith(serverUrl)) shell.openExternal(url);
+        if (!isOwnPage(url)) openInBrowser(url);
         return { action: 'deny' };
     });
     mainWindow.webContents.on('will-navigate', (event, url) => {
-        if (serverUrl && !url.startsWith(serverUrl) && !url.startsWith('file:')) {
+        if (serverUrl && !isOwnPage(url)) {
             event.preventDefault();
-            shell.openExternal(url);
+            openInBrowser(url);
         }
     });
 
@@ -268,7 +278,13 @@ function windowStateFile() {
 }
 
 function loadWindowState() {
-    try { return JSON.parse(fs.readFileSync(windowStateFile(), 'utf8')); } catch { return {}; }
+    let state;
+    try { state = JSON.parse(fs.readFileSync(windowStateFile(), 'utf8')) || {}; } catch { return {}; }
+    // The monitor it was on may be gone: let Windows place the window then
+    const visible = screen.getAllDisplays().some(({ workArea: a }) =>
+        state.x < a.x + a.width - 100 && state.x + state.width > a.x + 100 && state.y >= a.y - 10 && state.y < a.y + a.height - 50);
+    if (!visible) { delete state.x; delete state.y; }
+    return state;
 }
 
 function saveWindowState() {
