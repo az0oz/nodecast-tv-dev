@@ -25,6 +25,13 @@ const { spawn } = require('child_process');
 // Probe cache (URL → result)
 const probeCache = new Map();
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+const CACHE_MAX = 500;
+
+function rememberProbe(key, result, timestamp = Date.now()) {
+    probeCache.delete(key);
+    probeCache.set(key, { result, timestamp });
+    if (probeCache.size > CACHE_MAX) probeCache.delete(probeCache.keys().next().value); // oldest
+}
 
 // Browser-compatible codecs
 const BROWSER_VIDEO_CODECS = ['h264', 'avc', 'avc1'];
@@ -172,7 +179,7 @@ router.get('/', async (req, res) => {
                 const data = await probeStream(target, ffprobePath, ua, req.app.locals.probeTimeoutMs || 15000, signal);
                 if (signal.aborted) throw cancelled();
                 const analysis = analyzeProbeResult(data, url, program);
-                probeCache.set(cacheKey, { result: analysis, timestamp: Date.now() });
+                rememberProbe(cacheKey, analysis);
                 return analysis;
             } catch (error) {
                 if (signal.aborted || error.name === 'AbortError') throw cancelled();
@@ -182,7 +189,7 @@ router.get('/', async (req, res) => {
                     needsRemux: false, needsTranscode: true, error: message };
                 // Provider refusals (e.g. connection busy) clear quickly: never serve them from cache
                 if (!/\b(401|403|404|406|429|458|509)\b/.test(message)) {
-                    probeCache.set(cacheKey, { result: fallback, timestamp: Date.now() - (CACHE_TTL - 30000) });
+                    rememberProbe(cacheKey, fallback, Date.now() - (CACHE_TTL - 30000));
                 }
                 return fallback;
             }

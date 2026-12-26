@@ -90,6 +90,8 @@ router.get('/', async (req, res) => {
     const userAgent = db.getUserAgent(settings);
 
     const target = await resolveStreamUrl(safeUrl, { userAgent });
+    // The viewer may have switched channel meanwhile: starting FFmpeg now would hold the provider's connection
+    if (res.destroyed) return;
     console.log(`[Remux] Starting remux for: ${redactUrl(safeUrl)}`);
     console.log(`[Remux] Using User-Agent: ${settings.userAgentPreset}`);
 
@@ -102,7 +104,6 @@ router.get('/', async (req, res) => {
         // Defence in depth: blocks file://, concat:, subfile:, data:, pipe:, etc.
         // even if a different URL slipped past validateStreamUrl().
         '-protocol_whitelist', FFMPEG_PROTOCOL_WHITELIST,
-        '-user_agent', userAgent,
         '-user_agent', userAgent,
         // Standard probe size to handle complex containers (MKV) correctly
         '-probesize', '5000000',
@@ -125,7 +126,7 @@ router.get('/', async (req, res) => {
         // STRICT MAPPING: Only map video and audio, ignore subtitles/data/attachments
         // This prevents remux failure when source container has incompatible subtitle tracks (e.g. MKV -> MP4)
         '-map', program === null ? '0:v' : `0:p:${program}:v:0`,
-        '-map', program === null ? '0:a' : `0:p:${program}:a?`,
+        '-map', program === null ? '0:a?' : `0:p:${program}:a?`,
         // Drop subtitles (-sn) and data (-dn) explicitly
         '-sn', '-dn',
         // Copy streams without re-encoding
@@ -148,7 +149,7 @@ router.get('/', async (req, res) => {
 
     let ffmpeg;
     try {
-        ffmpeg = spawn(ffmpegPath, args);
+        ffmpeg = spawn(ffmpegPath, args, { windowsHide: true });
     } catch (spawnErr) {
         console.error('[Remux] Failed to spawn FFmpeg:', redactText(spawnErr.message));
         return res.status(500).json({ error: 'FFmpeg spawn failed', details: spawnErr.message });

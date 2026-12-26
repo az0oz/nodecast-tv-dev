@@ -9,13 +9,22 @@ const { getDb } = require('../db/sqlite');
 const xtreamApi = require('../services/xtreamApi');
 const syncService = require('../services/syncService');
 const m3uParser = require('../services/m3uParser');
+const zlib = require('zlib');
+const { fetchRepaired } = require('../services/streamRedirect');
+
+/** Provider logins are for admins; other users only need what playback uses. */
+function visibleTo(user, source) {
+    if (user?.role === 'admin') return source;
+    const { url, username, password, ...rest } = source; // eslint-disable-line no-unused-vars
+    return rest;
+}
 
 // Get all sources
 router.get('/', async (req, res) => {
     try {
         const allSources = await sources.getAll();
         // Don't expose passwords in list view
-        const sanitized = allSources.map(s => ({
+        const sanitized = allSources.map(s => visibleTo(req.user, {
             ...s,
             password: s.password ? '••••••••' : null
         }));
@@ -66,7 +75,7 @@ router.get('/limits', async (req, res) => {
 router.get('/type/:type', async (req, res) => {
     try {
         const typeSources = await sources.getByType(req.params.type);
-        res.json(typeSources);
+        res.json(typeSources.map(s => visibleTo(req.user, s)));
     } catch (err) {
         console.error('Error getting sources by type:', err);
         res.status(500).json({ error: 'Failed to get sources' });
@@ -80,7 +89,7 @@ router.get('/:id', async (req, res) => {
         if (!source) {
             return res.status(404).json({ error: 'Source not found' });
         }
-        res.json(source);
+        res.json(visibleTo(req.user, source));
     } catch (err) {
         console.error('Error getting source:', err);
         res.status(500).json({ error: 'Failed to get source' });
@@ -131,7 +140,7 @@ router.put('/:id', async (req, res) => {
         const updated = await sources.update(req.params.id, updates);
         if (!updated) return res.status(404).json({ error: 'Source not found' });
         // Trigger Sync (if critical fields changed? safely just trigger it)
-        syncService.syncSource(parseInt(req.params.id)).catch(console.error);
+        syncService.syncSource(parseInt(req.params.id), { changed: true }).catch(console.error);
         res.json(updated);
     } catch (err) {
         console.error('Error updating source:', err);
@@ -149,22 +158,17 @@ router.delete('/:id', async (req, res) => {
         }
 
         // Cascade delete: Clean up SQLite data for this source
-        syncService.invalidateEpgSource(sourceId);
+        syncService.removeSource(sourceId);
         const db = getDb();
-        const deleteCategories = db.prepare('DELETE FROM categories WHERE source_id = ?');
-        const deleteItems = db.prepare('DELETE FROM playlist_items WHERE source_id = ?');
-        const deleteEpg = db.prepare('DELETE FROM epg_programs WHERE source_id = ?');
-        const deleteSyncStatus = db.prepare('DELETE FROM sync_status WHERE source_id = ?');
-
-        const catResult = deleteCategories.run(sourceId);
-        const itemResult = deleteItems.run(sourceId);
-        const epgResult = deleteEpg.run(sourceId);
-        deleteSyncStatus.run(sourceId);
+        const [catResult, itemResult, epgResult] = db.transaction(() => [
+            'categories', 'playlist_items', 'epg_programs', 'sync_status', 'favorites', 'watch_history'
+        ].map(table => db.prepare(`DELETE FROM ${table} WHERE source_id = ?`).run(sourceId)))();
 
         console.log(`[Source] Cascade delete for source ${sourceId}: ${catResult.changes} categories, ${itemResult.changes} items, ${epgResult.changes} EPG programs`);
 
         // Delete source config and related hidden items (favorites handled by db.js)
         await sources.delete(sourceId);
+        syncService.clearCaches();
 
         res.json({ success: true });
     } catch (err) {
@@ -181,6 +185,7 @@ router.post('/:id/toggle', async (req, res) => {
             return res.status(404).json({ error: 'Source not found' });
         }
 
+        syncService.clearCaches();
         // If enabled, trigger sync
         if (updated.enabled) {
             syncService.syncSource(parseInt(req.params.id)).catch(console.error);
@@ -210,6 +215,26 @@ router.post('/:id/sync', async (req, res) => {
     }
 });
 
+/** First 64 KB of a playlist or guide (unzipped if needed): enough to recognise it. */
+async function readStart(url, limit = 64 * 1024) {
+    const response = await fetchRepaired(url, { signal: AbortSignal.timeout(20000) });
+    if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        throw new Error(`HTTP ${response.status}`);
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body || []) { // leaving the loop cancels the download
+        chunks.push(Buffer.from(chunk));
+        size += chunk.length;
+        if (size >= limit) break;
+    }
+    const start = Buffer.concat(chunks);
+    if (start[0] !== 0x1f || start[1] !== 0x8b) return start.toString('utf8');
+    // Z_SYNC_FLUSH: the gzip data is cut off on purpose
+    return zlib.gunzipSync(start, { finishFlush: zlib.constants.Z_SYNC_FLUSH }).toString('utf8');
+}
+
 // Test source connection
 router.post('/:id/test', async (req, res) => {
     try {
@@ -222,13 +247,10 @@ router.post('/:id/test', async (req, res) => {
             const result = await xtreamApi.authenticate(source.url, source.username, source.password);
             res.json({ success: true, data: result });
         } else if (source.type === 'm3u') {
-            const response = await fetch(source.url);
-            const text = await response.text();
-            const isValid = text.includes('#EXTM3U');
+            const isValid = (await readStart(source.url)).includes('#EXTM3U');
             res.json({ success: isValid, message: isValid ? 'Valid M3U playlist' : 'Invalid M3U format' });
         } else if (source.type === 'epg') {
-            const response = await fetch(source.url);
-            const text = await response.text();
+            const text = await readStart(source.url);
             const isValid = text.includes('<tv') || text.includes('<?xml');
             res.json({ success: isValid, message: isValid ? 'Valid EPG XML' : 'Invalid EPG format' });
         }

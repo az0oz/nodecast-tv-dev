@@ -54,7 +54,7 @@ router.get('/', (req, res) => {
         '-'
     ];
 
-    const ffmpeg = spawn(ffmpegPath, args);
+    const ffmpeg = spawn(ffmpegPath, args, { windowsHide: true });
 
     res.setHeader('Content-Type', 'text/vtt');
     res.setHeader('Access-Control-Allow-Origin', '*');

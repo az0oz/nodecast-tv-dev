@@ -11,20 +11,15 @@ router.use((req, res, next) => {
 const { sources } = require('../db');
 const { getDb } = require('../db/sqlite'); // Import SQLite
 const xtreamApi = require('../services/xtreamApi');
-const epgParser = require('../services/epgParser');
 const cache = require('../services/cache');
 const compression = require('compression');
 const epgFilter = require('../services/epgFilter');
-const path = require('path');
-const fs = require('fs');
-const http = require('http');
-const https = require('https');
-const { spawn } = require('child_process');
-const ffmpegPath = require('ffmpeg-static');
-const { Readable } = require('stream');
 
 // Default cache max age in hours
 const DEFAULT_MAX_AGE_HOURS = 24;
+
+// Lists are several MB of JSON: compress them (streams and images are never touched)
+router.use(['/xtream', '/m3u'], compression());
 
 // Helper to get formatted category list from DB
 function getCategoriesFromDb(sourceId, type, includeHidden = false) {
@@ -254,18 +249,8 @@ router.get('/xtream/:sourceId/stream/:streamId/:type?', async (req, res) => {
         // Format: http://server:port/movie/username/password/streamId.container (for movie)
         // Format: http://server:port/series/username/password/streamId.container (for series)
 
-        let streamUrl;
-        const baseUrl = source.url.replace(/\/$/, ''); // Remove trailing slash
-
-        if (type === 'live') {
-            streamUrl = `${baseUrl}/live/${source.username}/${source.password}/${streamId}.${container}`;
-        } else if (type === 'movie') {
-            streamUrl = `${baseUrl}/movie/${source.username}/${source.password}/${streamId}.${container}`;
-        } else if (type === 'series') {
-            streamUrl = `${baseUrl}/series/${source.username}/${source.password}/${streamId}.${container}`;
-        } else {
-            return res.status(400).json({ error: 'Invalid stream type' });
-        }
+        if (!['live', 'movie', 'series'].includes(type)) return res.status(400).json({ error: 'Invalid stream type' });
+        const streamUrl = xtreamApi.createFromSource(source).buildStreamUrl(streamId, type, container);
 
         res.json({ url: streamUrl });
     } catch (err) {
@@ -337,21 +322,23 @@ router.get('/epg/:sourceId', compression(), async (req, res) => {
 
         // Fetch programs within the time window
         let programsQuery = `
-            SELECT channel_id as channelId, start_time, end_time, title, description, data 
+            SELECT channel_id as channelId, start_time, end_time, title, description
             FROM epg_programs 
             WHERE source_id = ? AND end_time > ? AND start_time < ?
         `;
         const params = [sourceId, windowStart, windowEnd];
 
-        let programs = db.prepare(programsQuery).all(...params);
-
         // External EPG feeds: keep only channels the user has (by guide ID or normalized name)
         const source = await sources.getById(sourceId);
         let keep = null;
+        let programs = [];
         if (source?.type === 'epg') {
             const enabled = (await sources.getAll()).filter(s => s.enabled && s.type !== 'epg').map(s => s.id);
             keep = epgFilter.getMatchedIds(sourceId, enabled);
-            programs = programs.filter(p => keep.has(p.channelId));
+        }
+        // Row by row: regional feeds have far more programmes than the user's channels need
+        for (const row of db.prepare(programsQuery).iterate(...params)) {
+            if (!keep || keep.has(row.channelId)) programs.push(row);
         }
 
         const formattedPrograms = programs.map(p => ({
@@ -474,37 +461,6 @@ router.delete('/epg/:sourceId/cache', (req, res) => {
 });
 
 /**
- * Get EPG for specific channels
- * POST /api/proxy/epg/:sourceId/channels
- */
-router.post('/epg/:sourceId/channels', async (req, res) => {
-    try {
-        const source = await sources.getById(req.params.sourceId);
-        if (!source || source.type !== 'epg') {
-            return res.status(404).json({ error: 'EPG source not found' });
-        }
-
-        const { channelIds } = req.body;
-        if (!channelIds || !Array.isArray(channelIds)) {
-            return res.status(400).json({ error: 'channelIds array required' });
-        }
-
-        const data = await epgParser.fetchAndParse(source.url);
-
-        // Filter programmes for requested channels
-        const result = {};
-        for (const channelId of channelIds) {
-            result[channelId] = epgParser.getCurrentAndUpcoming(data.programmes, channelId);
-        }
-
-        res.json(result);
-    } catch (err) {
-        console.error('EPG channels error:', err);
-        res.status(500).json({ error: err.message });
-    }
-});
-
-/**
  * Proxy stream for playback
  * This handles CORS for streams that don't allow cross-origin
  * Supports HTTP Range requests for video seeking
@@ -516,43 +472,6 @@ router.get('/stream', require('../services/proxyStream'));
  * Fixes mixed content errors when loading HTTP images on HTTPS pages
  * GET /api/proxy/image?url=...
  */
-router.get('/image', async (req, res) => {
-    try {
-        const { url } = req.query;
-        if (!url) {
-            return res.status(400).json({ error: 'URL required' });
-        }
-
-        const response = await fetch(url, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Accept': 'image/*,*/*;q=0.8'
-            }
-        });
-
-        if (!response.ok) {
-            return res.status(response.status).send('Failed to fetch image');
-        }
-
-        const contentType = response.headers.get('content-type') || 'image/png';
-        res.set('Content-Type', contentType);
-        res.set('Access-Control-Allow-Origin', '*');
-        res.set('Cache-Control', 'public, max-age=86400'); // Cache for 24 hours
-
-        // Efficiently pipe the response body
-        if (response.body) {
-            // response.body is an AsyncIterable in standard fetch/undici
-            // Readable.from converts it to a Node.js Readable stream
-            const stream = Readable.from(response.body);
-            stream.pipe(res);
-        } else {
-            res.end();
-        }
-
-    } catch (err) {
-        console.error('Image proxy error:', err.message);
-        res.status(500).send('Image proxy error');
-    }
-});
+router.get('/image', require('../services/proxyImage'));
 
 module.exports = router;

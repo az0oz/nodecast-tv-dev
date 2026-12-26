@@ -60,7 +60,8 @@ router.get('/check', async (req, res) => {
         const row = getDb().prepare(`
             SELECT p.name, c.name AS category FROM playlist_items p
             LEFT JOIN categories c ON c.source_id = p.source_id AND c.category_id = p.category_id AND c.type = p.type
-            WHERE p.source_id = ? AND p.item_id = ? LIMIT 1`).get(Number(req.query.sourceId), String(req.query.itemId));
+            WHERE p.source_id = ? AND p.item_id = ? AND p.type = COALESCE(?, p.type) LIMIT 1`)
+            .get(Number(req.query.sourceId), String(req.query.itemId), req.query.type ? String(req.query.type) : null);
         if (row) names.push(row.name, row.category);
     }
     res.json({ locked: parental.isLocked(names, keywords) });

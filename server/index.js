@@ -1,4 +1,5 @@
 const express = require('express');
+require('./services/asyncErrors');
 require('dotenv').config();
 const path = require('path');
 const passport = require('passport');
@@ -164,10 +165,14 @@ async function loadPlugins() {
     }
 }
 
-// Graceful shutdown handler for plugins with shutdown hooks
-process.on('SIGTERM', async () => {
+// Graceful shutdown: plugins with shutdown hooks, running streams, database
+let shuttingDown = false;
+async function shutdown(signal) {
+    if (shuttingDown) return process.exit(1); // second Ctrl+C: don't wait
+    shuttingDown = true;
     app.locals.ready = false;
-    console.log('SIGTERM received, shutting down plugins...');
+    console.log(`${signal} received, shutting down...`);
+    setTimeout(() => process.exit(1), 8000).unref();
     for (const { name, plugin } of loadedPlugins) {
         if (plugin && typeof plugin.shutdown === 'function') {
             try {
@@ -178,8 +183,13 @@ process.on('SIGTERM', async () => {
             }
         }
     }
+    await require('./services/transcodeSession').stopAll().catch(() => {});
+    require('./db/sqlite').closeDb();
     process.exit(0);
-});
+}
+if (!process.versions.electron) { // the desktop app has its own quit handling
+    for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => shutdown(signal));
+}
 
 // API Routes
 // TV stream links (token-authenticated, see routes/castStream.js)
@@ -229,6 +239,8 @@ app.get('*', (req, res, next) => web.sendPage(clientFiles, 'index.html', req, re
 // Error handling
 app.use((err, req, res, next) => {
     console.error('Server error:', redactText(err.message));
+    if (res.headersSent) return res.destroy();
+    if (err.status === 400 || err.status === 413) return res.status(err.status).json({ error: 'Invalid request' });
     res.status(500).json({ error: 'Internal server error' });
 });
 
@@ -246,7 +258,9 @@ const server = app.listen(PORT, async () => {
 
     // Trigger background sync with delay to allow server to settle
     setTimeout(async () => {
-        await syncService.syncAll().catch(console.error);
+        await require('./services/transcodeSession').removeOrphans().catch(console.error);
+        // Sources synced recently are skipped, so restarting is quick
+        await syncService.syncAll({ onlyStale: true }).catch(console.error);
         // Start the server-side sync timer after initial sync
         await syncService.startSyncTimer().catch(console.error);
 

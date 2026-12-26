@@ -93,16 +93,25 @@ async function sweep(now = Date.now()) {
     }
 }
 
+const prepares = new Map(); // deviceId -> number of the latest request
+
 /**
  * Prepare a stream for a device. Replaces any stream that device already had (zapping),
  * so a one-connection provider is never asked for two streams.
  * @returns {Promise<{token: string, path: string, contentType: string, live: boolean, direct?: string}>}
  */
 async function prepare({ deviceId, deviceType, providerUrl, live, container, ownerId, ffmpegPath, ffprobe, settings, userAgent }) {
+    // Quick channel changes overlap: only the latest may keep a stream
+    const turn = (prepares.get(deviceId) || 0) + 1;
+    prepares.set(deviceId, turn);
+    const assertLatest = () => {
+        if (prepares.get(deviceId) !== turn) throw Object.assign(new Error('Another channel was chosen'), { status: 409 });
+    };
     await releaseDevice(deviceId);
     ensureSweeper();
     const url = await resolveStreamUrl(providerUrl, { userAgent });
     const info = ffprobe ? await ffprobe(url).catch(() => null) : null;
+    assertLatest();
     const token = crypto.randomBytes(24).toString('hex');
     const base = { token, deviceId, ownerId, url, info, live, createdAt: Date.now(), lastHit: 0, ffmpegPath, userAgent };
 
@@ -134,11 +143,13 @@ async function prepare({ deviceId, deviceType, providerUrl, live, container, own
     });
     streams.set(token, { ...base, kind: 'hls', sessionId: session.id });
     try {
+        assertLatest();
         await session.start();
         if (!await session.waitForPlaylist(20000)) throw new Error('The stream did not start in time');
+        assertLatest();
     } catch (err) {
         await release(token);
-        throw Object.assign(new Error(err.message || 'The stream did not start'), { status: 502 });
+        throw Object.assign(new Error(err.message || 'The stream did not start'), { status: err.status || 502 });
     }
     return { token, path: `/cast/${token}/stream.m3u8`, contentType: 'application/x-mpegURL', live };
 }
@@ -182,6 +193,11 @@ function pipeTs(s, res) {
     s.proc?.kill('SIGKILL');
     const proc = spawn(s.ffmpegPath || 'ffmpeg', tsArgs(s), { windowsHide: true });
     s.proc = proc;
+    proc.on('error', (err) => { // unhandled, a missing ffmpeg would crash the server
+        console.error('[Cast] Failed to start FFmpeg:', err.message);
+        if (!res.headersSent) res.sendStatus(500);
+        else res.destroy();
+    });
     res.setHeader('Content-Type', 'video/mp2t');
     proc.stdout.on('data', () => { s.lastHit = Date.now(); });
     proc.stdout.pipe(res);

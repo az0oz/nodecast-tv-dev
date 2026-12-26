@@ -45,8 +45,10 @@ router.post('/play', async (req, res) => {
             const kind = { live: 'live', movie: 'vod', series: 'series' }[type];
             providerUrl = api.buildStreamUrl(String(streamId), kind, type === 'live' ? 'ts' : String(container || 'mp4'));
         } else {
-            const row = getDb().prepare(`SELECT stream_url FROM playlist_items WHERE source_id = ? AND item_id = ?`)
-                .get(source.id, String(streamId));
+            const row = getDb().prepare(`
+                SELECT COALESCE(stream_url, json_extract(data, '$.stream_url')) AS stream_url
+                FROM playlist_items WHERE source_id = ? AND type = ? AND item_id = ?`)
+                .get(source.id, type, String(streamId));
             providerUrl = row?.stream_url;
             if (!providerUrl) return res.status(404).json({ error: 'Stream not found' });
         }

@@ -215,6 +215,8 @@ router.get('/', startupLimit, async (req, res) => {
     const userAgent = db.getUserAgent(settings);
 
     const target = await resolveStreamUrl(url, { userAgent });
+    // The viewer may have switched channel meanwhile: starting FFmpeg now would hold the provider's connection
+    if (res.destroyed) return;
     console.log(`[Transcode] Starting transcoding for: ${redactUrl(url)}`);
     console.log(`[Transcode] Using User-Agent: ${settings.userAgentPreset}`);
     console.log(`[Transcode] Using binary: ${ffmpegPath}`);
@@ -271,14 +273,11 @@ router.get('/', startupLimit, async (req, res) => {
 
     let ffmpeg;
     try {
-        ffmpeg = spawn(ffmpegPath, args);
+        ffmpeg = spawn(ffmpegPath, args, { windowsHide: true });
     } catch (spawnErr) {
         console.error('[Transcode] Failed to spawn FFmpeg:', redactText(spawnErr.message));
         return res.status(500).json({ error: 'FFmpeg spawn failed', details: spawnErr.message });
     }
-
-    // Collect stderr for error reporting
-    let stderrBuffer = '';
 
     // Set headers for fragmented MP4
     res.setHeader('Content-Type', 'video/mp4');
@@ -290,7 +289,6 @@ router.get('/', startupLimit, async (req, res) => {
     // Log stderr (useful for debugging transcoding failures)
     ffmpeg.stderr.on('data', (data) => {
         const msg = data.toString();
-        stderrBuffer += msg;
         console.log(`[FFmpeg] ${redactText(msg)}`);
     });
 

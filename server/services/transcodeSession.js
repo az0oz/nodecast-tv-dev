@@ -50,7 +50,7 @@ const CACHE_DIR = process.env.NODECAST_CACHE_DIR
 // Session settings
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes idle timeout
 const SEGMENT_DURATION = 4; // seconds per HLS segment
-const CLEANUP_INTERVAL_MS = 30 * 1000; // Check every 5 minutes
+const CLEANUP_INTERVAL_MS = 30 * 1000; // Check every 30 seconds
 
 /**
  * Generate a unique session ID
@@ -826,12 +826,38 @@ async function recoverSessions() {
 }
 
 /**
+ * Delete segments left behind when the server or PC was stopped mid-stream. Only folders this
+ * service made and nothing has written to for a while: another server may share the cache.
+ */
+async function removeOrphans(now = Date.now()) {
+    const entries = await fs.readdir(CACHE_DIR, { withFileTypes: true }).catch(() => []);
+    let removed = 0;
+    for (const entry of entries) {
+        if (!entry.isDirectory() || !/^[0-9a-f]{16}$/.test(entry.name) || sessions.has(entry.name)) continue;
+        const dir = path.join(CACHE_DIR, entry.name);
+        try {
+            const { mtimeMs } = await fs.stat(dir);
+            if (now - mtimeMs < 2 * SESSION_TIMEOUT_MS) continue;
+            await fs.rm(dir, { recursive: true, force: true });
+            removed++;
+        } catch { /* in use: next start */ }
+    }
+    if (removed) console.log(`[TranscodeSession] Removed ${removed} leftover session folder(s)`);
+    return removed;
+}
+
+/** Stop every session (server shutdown). */
+async function stopAll() {
+    await Promise.all([...sessions.keys()].map(id => removeSession(id)));
+}
+
+/**
  * Start cleanup interval
  */
 let cleanupInterval = null;
 function startCleanupInterval() {
     if (!cleanupInterval) {
-        cleanupInterval = setInterval(cleanupStaleSessions, CLEANUP_INTERVAL_MS);
+        cleanupInterval = setInterval(() => cleanupStaleSessions().catch(err => console.warn('[TranscodeSession] Cleanup failed:', err.message)), CLEANUP_INTERVAL_MS);
         cleanupInterval.unref(); // Don't prevent process exit
     }
 }
@@ -862,6 +888,8 @@ module.exports = {
     cleanupStaleSessions,
     recoverSessions,
     startCleanupInterval,
+    removeOrphans,
+    stopAll,
     getAllSessions,
     CACHE_DIR,
     SEGMENT_DURATION

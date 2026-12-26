@@ -1,6 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const { getDb } = require('../db/sqlite');
+const searchCache = require('../services/searchCache');
+
+// Hiding or showing anything changes what search may return
+router.use((req, res, next) => {
+    if (req.method === 'POST') res.once('finish', () => searchCache.clear());
+    next();
+});
 
 // Helper to map API item types to DB types and tables
 function mapItemType(apiType) {
@@ -85,7 +92,7 @@ router.post('/hide', async (req, res) => {
             WHERE source_id = ? AND type = ? AND ${idCol} = ?
         `);
 
-        stmt.run(sourceId, mapping.type, itemId);
+        stmt.run(sourceId, mapping.type, String(itemId));
 
         res.json({ success: true });
     } catch (err) {
@@ -111,7 +118,7 @@ router.post('/show', async (req, res) => {
             WHERE source_id = ? AND type = ? AND ${idCol} = ?
         `);
 
-        stmt.run(sourceId, mapping.type, itemId);
+        stmt.run(sourceId, mapping.type, String(itemId));
 
         res.json({ success: true });
     } catch (err) {
@@ -120,7 +127,6 @@ router.post('/show', async (req, res) => {
     }
 });
 
-// Check hidden status
 /**
  * Hidden counts per source for one content type, so the UI can tell a source whose
  * channels are all hidden apart from one that has none.
@@ -139,6 +145,7 @@ router.get('/hidden/summary', (req, res) => {
     }
 });
 
+// Check hidden status
 router.get('/hidden/check', async (req, res) => {
     try {
         const { sourceId, itemType, itemId } = req.query;
@@ -181,12 +188,12 @@ router.post('/hide/bulk', async (req, res) => {
                 if (mapping) {
                     if (mapping.table === 'categories') {
                         // Hide the category
-                        hideCat.run(item.sourceId, mapping.type, item.itemId);
+                        hideCat.run(item.sourceId, mapping.type, String(item.itemId));
                         // Cascade to children
-                        hideCatChildren.run(item.sourceId, mapping.type, item.itemId);
+                        hideCatChildren.run(item.sourceId, mapping.type, String(item.itemId));
                     } else {
                         // Hide individual item
-                        hideItem.run(item.sourceId, mapping.type, item.itemId);
+                        hideItem.run(item.sourceId, mapping.type, String(item.itemId));
                     }
                 }
             }
@@ -224,12 +231,12 @@ router.post('/show/bulk', async (req, res) => {
                 if (mapping) {
                     if (mapping.table === 'categories') {
                         // Show the category
-                        showCat.run(item.sourceId, mapping.type, item.itemId);
+                        showCat.run(item.sourceId, mapping.type, String(item.itemId));
                         // Cascade to children
-                        showCatChildren.run(item.sourceId, mapping.type, item.itemId);
+                        showCatChildren.run(item.sourceId, mapping.type, String(item.itemId));
                     } else {
                         // Show individual item
-                        showItem.run(item.sourceId, mapping.type, item.itemId);
+                        showItem.run(item.sourceId, mapping.type, String(item.itemId));
                     }
                 }
             }
