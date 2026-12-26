@@ -4,6 +4,23 @@ const { fetchRepaired } = require('./streamRedirect');
  * Handles authentication and API calls to Xtream servers
  */
 
+/**
+ * Panels answer list requests with an array, an object of numbered entries, or (wrong login,
+ * blocked account) an object that isn't a list at all. Pure.
+ */
+function asList(data, action) {
+    if (Array.isArray(data)) return data;
+    if (!data) return [];
+    if (data.user_info && Number(data.user_info.auth) === 0) throw new Error('The provider rejected the username or password');
+    const values = typeof data === 'object' ? Object.values(data) : [];
+    if (values.length && values.every(v => v && typeof v === 'object' && ('stream_id' in v || 'series_id' in v || 'category_id' in v))) return values;
+    if (typeof data === 'object' && !values.length) return [];
+    throw new Error(`Unexpected answer from the provider for ${action}`);
+}
+
+/** Escape only what would break a URL path, so ordinary usernames and passwords stay as typed. Pure. */
+const pathPart = (value) => String(value ?? '').replace(/[%?#/\\\s]/g, encodeURIComponent);
+
 class XtreamApi {
     constructor(baseUrl, username, password) {
         // Clean up base URL
@@ -42,6 +59,10 @@ class XtreamApi {
         return response.json();
     }
 
+    async requestList(action, params) {
+        return asList(await this.request(action, params), action);
+    }
+
     /**
      * Authenticate and get server/user info
      */
@@ -57,28 +78,28 @@ class XtreamApi {
      * Get live channel categories
      */
     async getLiveCategories() {
-        return this.request('get_live_categories');
+        return this.requestList('get_live_categories');
     }
 
     /**
      * Get live streams, optionally filtered by category
      */
     async getLiveStreams(categoryId = null) {
-        return this.request('get_live_streams', { category_id: categoryId });
+        return this.requestList('get_live_streams', { category_id: categoryId });
     }
 
     /**
      * Get VOD categories
      */
     async getVodCategories() {
-        return this.request('get_vod_categories');
+        return this.requestList('get_vod_categories');
     }
 
     /**
      * Get VOD streams, optionally filtered by category
      */
     async getVodStreams(categoryId = null) {
-        return this.request('get_vod_streams', { category_id: categoryId });
+        return this.requestList('get_vod_streams', { category_id: categoryId });
     }
 
     /**
@@ -92,14 +113,14 @@ class XtreamApi {
      * Get series categories
      */
     async getSeriesCategories() {
-        return this.request('get_series_categories');
+        return this.requestList('get_series_categories');
     }
 
     /**
      * Get series, optionally filtered by category
      */
     async getSeries(categoryId = null) {
-        return this.request('get_series', { category_id: categoryId });
+        return this.requestList('get_series', { category_id: categoryId });
     }
 
     /**
@@ -130,17 +151,18 @@ class XtreamApi {
         const typeMap = {
             live: 'live',
             vod: 'movie',
+            movie: 'movie',
             series: 'series'
         };
         const streamType = typeMap[type] || 'live';
-        return `${this.baseUrl}/${streamType}/${this.username}/${this.password}/${streamId}.${container}`;
+        return `${this.baseUrl}/${streamType}/${pathPart(this.username)}/${pathPart(this.password)}/${pathPart(streamId)}.${pathPart(container)}`;
     }
 
     /**
      * Get XMLTV EPG URL
      */
     getXmltvUrl() {
-        return `${this.baseUrl}/xmltv.php?username=${this.username}&password=${this.password}`;
+        return `${this.baseUrl}/xmltv.php?username=${encodeURIComponent(this.username)}&password=${encodeURIComponent(this.password)}`;
     }
 }
 
@@ -159,4 +181,4 @@ async function authenticate(url, username, password) {
     return api.authenticate();
 }
 
-module.exports = { XtreamApi, createFromSource, authenticate };
+module.exports = { asList, XtreamApi, createFromSource, authenticate };

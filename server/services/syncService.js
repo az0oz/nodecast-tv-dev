@@ -9,6 +9,22 @@ const { randomUUID } = require('node:crypto');
 const activeSyncs = new Set(); // sourceId
 const activeEpgSyncs = new Set();
 const epgSourceGenerations = new Map();
+const pendingResyncs = new Set(); // edited while syncing: sync again with the new details
+const removedSources = new Set(); // deleted while syncing: stop writing
+
+const MIN_TIMER_DELAY_MS = 60 * 1000;
+
+/** Refresh interval in ms; 0 = manual only. Pure. */
+function refreshIntervalMs(value) {
+    const hours = parseInt(value, 10);
+    return (Number.isFinite(hours) && hours >= 0 ? hours : 24) * 60 * 60 * 1000;
+}
+
+/** Does a source need syncing, given its last status row? Unfinished and failed syncs always do. Pure. */
+function isStale(status, intervalMs, now = Date.now()) {
+    if (!status || status.status !== 'success') return true;
+    return intervalMs > 0 && now - status.last_sync >= intervalMs;
+}
 
 class SyncService {
     constructor() {
@@ -22,21 +38,42 @@ class SyncService {
         epgSourceGenerations.set(key, (epgSourceGenerations.get(key) || 0) + 1);
     }
 
+    /** Call before deleting a source: a sync in progress must not write its data back. */
+    removeSource(sourceId) {
+        this.invalidateEpgSource(sourceId);
+        pendingResyncs.delete(sourceId);
+        if (activeSyncs.has(sourceId)) removedSources.add(sourceId);
+    }
+
+    assertNotRemoved(sourceId) {
+        if (removedSources.has(sourceId)) throw new Error(`Source ${sourceId} was removed during sync`);
+    }
+
+    /** Search results and guide matches depend on sources, channels and hidden items. */
+    clearCaches() {
+        require('./epgFilter').clear();
+        require('./searchCache').clear();
+    }
+
     /**
-     * Get when the last global sync completed
+     * Get when the last global sync completed (remembered across restarts)
      */
     getLastSyncTime() {
-        return this.lastSyncTime;
+        if (this.lastSyncTime) return this.lastSyncTime;
+        const row = getDb().prepare("SELECT MAX(last_sync) AS at FROM sync_status WHERE type = 'all' AND status = 'success'").get();
+        return row?.at ? new Date(row.at) : null;
     }
 
     /**
      * Start the server-side sync timer based on settings
-     * Should be called once on server startup after initial sync
+     * Should be called once on server startup after initial sync.
+     * The next run counts from the last sync, so restarts don't postpone it.
      */
     async startSyncTimer() {
         // Get interval from settings
         const currentSettings = await settings.get();
-        const intervalHours = parseInt(currentSettings.epgRefreshInterval) || 24;
+        const intervalMs = refreshIntervalMs(currentSettings.epgRefreshInterval);
+        const intervalHours = intervalMs / 3600000;
 
         // If interval is 0, don't start timer (manual only mode)
         if (intervalHours <= 0) {
@@ -45,8 +82,6 @@ class SyncService {
             this._currentInterval = 0;
             return;
         }
-
-        const intervalMs = intervalHours * 60 * 60 * 1000;
 
         // Don't restart if interval hasn't changed and timer exists
         if (this._currentInterval === intervalHours && this._syncTimer) {
@@ -57,19 +92,20 @@ class SyncService {
         // Clear existing timer
         this.stopSyncTimer();
 
-        const nextSyncTime = new Date(Date.now() + intervalMs);
         console.log(`[Sync] Starting server-side sync timer: every ${intervalHours} hours`);
-        console.log(`[Sync] Next scheduled sync at: ${nextSyncTime.toLocaleString()}`);
-
-        this._syncTimer = setInterval(async () => {
-            console.log('[Sync] Scheduled sync triggered');
-            await this.syncAll();
-            // Log next sync time
-            const next = new Date(Date.now() + intervalMs);
-            console.log(`[Sync] Next scheduled sync at: ${next.toLocaleString()}`);
-        }, intervalMs);
-
         this._currentInterval = intervalHours;
+        const schedule = (from) => {
+            const delay = Math.max(MIN_TIMER_DELAY_MS, from + intervalMs - Date.now());
+            console.log(`[Sync] Next scheduled sync at: ${new Date(Date.now() + delay).toLocaleString()}`);
+            const timer = setTimeout(async () => {
+                console.log('[Sync] Scheduled sync triggered');
+                await this.syncAll();
+                // Settings may have replaced or stopped the timer meanwhile
+                if (this._syncTimer === timer) schedule(Date.now());
+            }, delay);
+            this._syncTimer = timer;
+        };
+        schedule(this.getLastSyncTime()?.getTime() ?? Date.now());
     }
 
     /**
@@ -77,7 +113,7 @@ class SyncService {
      */
     stopSyncTimer() {
         if (this._syncTimer) {
-            clearInterval(this._syncTimer);
+            clearTimeout(this._syncTimer);
             this._syncTimer = null;
         }
     }
@@ -92,19 +128,25 @@ class SyncService {
 
     /**
      * Sync all enabled sources
+     * @param {{onlyStale?: boolean}} options - onlyStale: skip sources synced within the refresh
+     *   interval, so a restart is quick and doesn't download everything again
      */
-    async syncAll() {
+    async syncAll({ onlyStale = false } = {}) {
         console.log('[Sync] Starting global sync...');
         try {
-            const allSources = await sources.getAll();
-            for (const source of allSources) {
-                if (source.enabled) {
-                    // Run sequentially to not overload
-                    await this.syncSource(source.id);
-                }
+            const allSources = (await sources.getAll()).filter(source => source.enabled);
+            const intervalMs = refreshIntervalMs((await settings.get()).epgRefreshInterval);
+            const status = getDb().prepare("SELECT status, last_sync FROM sync_status WHERE source_id = ? AND type = 'all'");
+            const due = onlyStale ? allSources.filter(source => isStale(status.get(source.id), intervalMs)) : allSources;
+            if (due.length < allSources.length) {
+                console.log(`[Sync] ${allSources.length - due.length} of ${allSources.length} sources are up to date, skipping them`);
             }
-            this.lastSyncTime = new Date();
-            console.log('[Sync] Global sync completed at', this.lastSyncTime.toISOString());
+            // Run sequentially to not overload
+            for (const source of due) await this.syncSource(source.id);
+            if (due.length === allSources.length) this.lastSyncTime = new Date();
+            // Give the space used by the bulk writes back
+            if (due.length) getDb().pragma('wal_checkpoint(TRUNCATE)');
+            console.log('[Sync] Global sync completed at', new Date().toISOString());
         } catch (err) {
             console.error('[Sync] Global sync failed:', err);
         }
@@ -112,17 +154,19 @@ class SyncService {
 
     /**
      * Start sync for a source
+     * @param {{changed?: boolean}} options - changed: its details were edited, so a sync already
+     *   running with the old ones is followed by a new one
      */
-    async syncSource(sourceId) {
+    async syncSource(sourceId, { changed = false } = {}) {
         if (activeSyncs.has(sourceId)) {
             console.log(`[Sync] Source ${sourceId} is already syncing`);
+            if (changed) pendingResyncs.add(sourceId);
             return;
         }
 
         activeSyncs.add(sourceId);
 
         try {
-            const db = getDb();
             const source = await sources.getById(sourceId);
 
             if (!source) {
@@ -133,7 +177,6 @@ class SyncService {
 
             if (!source.enabled) {
                 console.log(`[Sync] Skipping disabled source ${source.name}`);
-                activeSyncs.delete(sourceId);
                 return;
             }
 
@@ -148,17 +191,25 @@ class SyncService {
                 await this.syncEpg(source);
             }
 
+            this.assertNotRemoved(sourceId);
             this.updateSyncStatus(sourceId, 'all', 'success');
-            require('./epgFilter').clear(); // channel lists or guide changed
-            require('./searchCache').clear();
+            this.clearCaches(); // channel lists or guide changed
+            require('./cache').clearSource(sourceId);
+            require('./sourceHealth').clearLimits();
             console.log(`[Sync] Completed sync for source ${source.name}`);
 
         } catch (err) {
-            console.error(`[Sync] Failed sync for source ${sourceId}:`, err);
-            this.updateSyncStatus(sourceId, 'all', 'error', err.message);
+            if (removedSources.has(sourceId)) {
+                console.log(`[Sync] Stopped: source ${sourceId} was removed`);
+            } else {
+                console.error(`[Sync] Failed sync for source ${sourceId}:`, err);
+                this.updateSyncStatus(sourceId, 'all', 'error', err.message);
+            }
         } finally {
             activeSyncs.delete(sourceId);
+            removedSources.delete(sourceId);
         }
+        if (pendingResyncs.delete(sourceId)) await this.syncSource(sourceId);
     }
 
     /**
@@ -182,7 +233,6 @@ class SyncService {
      */
     async syncXtream(source) {
         const api = xtreamApi.createFromSource(source);
-        const db = getDb();
 
         // 1. Live Categories
         console.log(`[Sync] Fetching Live Categories for ${source.name}`);
@@ -238,13 +288,16 @@ class SyncService {
             ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
                 data = excluded.data
+            WHERE name IS NOT excluded.name OR data IS NOT excluded.data
         `);
 
+        const syncedIds = new Set();
         const insertBatch = db.transaction((batch) => {
             for (const cat of batch) {
                 const catId = cat.category_id; // standard xtream field
                 const name = cat.category_name;
-                const id = `${sourceId}:${catId}`;
+                const id = `${sourceId}:${type}:${catId}`;
+                syncedIds.add(id);
                 stmt.run(id, sourceId, String(catId), type, name, cat.parent_id || null, JSON.stringify(cat));
             }
         });
@@ -252,11 +305,13 @@ class SyncService {
         // Reduced batch size for better event loop interleaving
         const BATCH_SIZE = 100;
         for (let i = 0; i < categories.length; i += BATCH_SIZE) {
+            this.assertNotRemoved(sourceId);
             insertBatch(categories.slice(i, i + BATCH_SIZE));
             // Yield to event loop between batches to allow other requests
             await new Promise(resolve => setImmediate(resolve));
         }
 
+        this.purgeStaleRows('categories', sourceId, type, syncedIds);
         console.log(`[Sync] Saved ${categories.length} ${type} categories`);
     }
 
@@ -291,7 +346,14 @@ class SyncService {
                 stream_url = excluded.stream_url,
                 program = excluded.program,
                 container_extension = excluded.container_extension,
+                rating = excluded.rating,
+                year = excluded.year,
+                added_at = excluded.added_at,
                 data = excluded.data
+            -- most items don't change between syncs: don't rewrite those
+            WHERE data IS NOT excluded.data OR name IS NOT excluded.name
+                OR category_id IS NOT excluded.category_id OR stream_url IS NOT excluded.stream_url
+                OR rating IS NOT excluded.rating OR year IS NOT excluded.year OR added_at IS NOT excluded.added_at
         `);
 
         const insertBatch = db.transaction((batch) => {
@@ -324,7 +386,8 @@ class SyncService {
                     added = item.last_modified;
                 }
 
-                const id = `${sourceId}:${itemId}`;
+                // The type is part of the ID: providers number channels, movies and series separately
+                const id = `${sourceId}:${type}:${itemId}`;
                 syncedIds.add(id);
 
                 stmt.run(
@@ -335,7 +398,7 @@ class SyncService {
                     name,
                     String(catId),
                     icon,
-                    null, // Direct URL not stored for Xtream usually, built on fly
+                    item.stream_url || null, // M3U only; Xtream URLs are built on the fly
                     item.program || null,
                     container,
                     rating,
@@ -349,6 +412,7 @@ class SyncService {
         // Reduced batch size for better event loop interleaving
         const BATCH_SIZE = 100;
         for (let i = 0; i < items.length; i += BATCH_SIZE) {
+            this.assertNotRemoved(sourceId);
             insertBatch(items.slice(i, i + BATCH_SIZE));
             // Yield to event loop between batches to allow other requests
             await new Promise(resolve => setImmediate(resolve));
@@ -356,7 +420,7 @@ class SyncService {
 
         // Purge stale entries (skip if doing batch sync like M3U)
         if (!skipPurge && syncedIds.size > 0) {
-            await this.purgeStaleItems(sourceId, type, syncedIds);
+            this.purgeStaleRows('playlist_items', sourceId, type, syncedIds);
         }
 
         console.log(`[Sync] Saved ${items.length} ${type} items`);
@@ -364,12 +428,14 @@ class SyncService {
     }
 
     /**
-     * Purge stale items that are no longer in the source
+     * Purge stale rows that are no longer in the source
+     * @param {'playlist_items'|'categories'} table
      * @param {number} sourceId - Source ID
      * @param {string} type - Type of items (live, movie, series)
      * @param {Set} syncedIds - Set of IDs that should be kept
      */
-    async purgeStaleItems(sourceId, type, syncedIds) {
+    purgeStaleRows(table, sourceId, type, syncedIds) {
+        this.assertNotRemoved(sourceId);
         if (!syncedIds || syncedIds.size === 0) return;
 
         const db = getDb();
@@ -385,14 +451,14 @@ class SyncService {
         insertTempBatch([...syncedIds]);
 
         const deleteStmt = db.prepare(`
-            DELETE FROM playlist_items 
+            DELETE FROM ${table}
             WHERE source_id = ? AND type = ? 
             AND id NOT IN (SELECT id FROM synced_ids)
         `);
         const deleted = deleteStmt.run(sourceId, type);
 
         if (deleted.changes > 0) {
-            console.log(`[Sync] Purged ${deleted.changes} stale ${type} items`);
+            console.log(`[Sync] Purged ${deleted.changes} stale ${type} ${table === 'categories' ? 'categories' : 'items'}`);
         }
     }
 
@@ -671,7 +737,7 @@ class SyncService {
 
         // Purge stale items after all batches are complete
         if (allSyncedIds.size > 0) {
-            await this.purgeStaleItems(source.id, 'live', allSyncedIds);
+            this.purgeStaleRows('playlist_items', source.id, 'live', allSyncedIds);
         }
 
         // Save Categories (Groups) at the end
@@ -695,3 +761,5 @@ class SyncService {
 }
 
 module.exports = new SyncService();
+module.exports.refreshIntervalMs = refreshIntervalMs;
+module.exports.isStale = isStale;

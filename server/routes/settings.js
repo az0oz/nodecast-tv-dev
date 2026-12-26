@@ -28,12 +28,12 @@ function splitUpdates(updates) {
  * Update the signed-in user's own preferences (any role)
  * PUT /api/settings/user
  */
-router.put('/user', (req, res) => {
+router.put('/user', async (req, res) => {
     const { values, errors } = validateUserSettings(req.body);
     if (errors.length) return res.status(400).json({ error: errors.join('; ') });
     try {
         userSettings.update(req.user.id, values);
-        getMergedSettings(req.user.id, req.user.role).then(merged => res.json(merged));
+        res.json(await getMergedSettings(req.user.id, req.user.role));
     } catch (err) {
         console.error('Error updating user settings:', err);
         res.status(500).json({ error: 'Failed to save settings' });

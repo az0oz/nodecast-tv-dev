@@ -7,6 +7,7 @@
 
 const readline = require('readline');
 const { Readable } = require('stream');
+const { fetchRepaired } = require('./streamRedirect');
 
 /**
  * Generate a simple stable ID from name and group
@@ -24,6 +25,22 @@ function generateStableId(name, group) {
         hash = hash & hash; // Convert to 32bit integer
     }
     return `m3u_${Math.abs(hash).toString(36)}`;
+}
+
+/**
+ * Playlists often give the HD, FHD and backup versions of a channel the same tvg-id. The first
+ * keeps the plain ID; later ones get a suffix from their name and group so none is lost.
+ */
+function createIdAllocator() {
+    const used = new Set();
+    return (info, group) => {
+        const base = info.tvgId || generateStableId(info.name, group);
+        let id = base;
+        if (used.has(id)) id = `${base}~${generateStableId(info.name, group).slice(4)}`;
+        for (let n = 2, stem = id; used.has(id); n++) id = `${stem}~${n}`;
+        used.add(id);
+        return id;
+    };
 }
 
 /**
@@ -64,9 +81,11 @@ function parseExtinf(line) {
     }
 
     // Extract channel name (after the comma)
-    const commaIndex = rest.lastIndexOf(',');
+    // Skip the attributes first: both they and the name may contain commas ("Me, Myself & I")
+    const unquoted = rest.replace(/[\w-]+="[^"]*"/g, '');
+    const commaIndex = unquoted.indexOf(',');
     if (commaIndex !== -1) {
-        info.name = rest.substring(commaIndex + 1).trim();
+        info.name = unquoted.substring(commaIndex + 1).trim() || info.tvgName;
     } else {
         // Fallback: use tvg-name or the whole rest
         info.name = info.tvgName || rest.trim();
@@ -87,75 +106,14 @@ function parseExtinf(line) {
  */
 async function parse(input) {
     const channels = [];
-    const groupsSet = new Set();
-    let currentInfo = null;
-    let currentGroup = null;
-    let currentVlcProgram = null;
-
-    let lines;
-
-    if (typeof input === 'string') {
-        // Handle string input directly
-        lines = input.split(/\r?\n/);
-    } else {
-        // Handle stream input
-        const rl = readline.createInterface({
-            input: input,
-            crlfDelay: Infinity
-        });
-        lines = rl;
+    let names = new Set();
+    for await (const batch of parseStreaming(input)) {
+        channels.push(...batch.channels);
+        names = batch.groups;
     }
-
-    for await (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-
-        if (trimmed.startsWith('#EXTINF:')) {
-            // Parse EXTINF line
-            currentInfo = parseExtinf(trimmed);
-            if (currentInfo.groupTitle) {
-                groupsSet.add(currentInfo.groupTitle);
-                currentGroup = currentInfo.groupTitle;
-            }
-        } else if (trimmed.startsWith('#EXTGRP:')) {
-            // Parse EXTGRP line (alternative group specification)
-            currentGroup = trimmed.substring(8).trim();
-            groupsSet.add(currentGroup);
-            if (currentInfo) {
-                currentInfo.groupTitle = currentGroup;
-            }
-        } else if (trimmed.startsWith('#EXTVLCOPT:program=')) {
-            currentVlcProgram = trimmed.split('=')[1]?.trim() || null;
-            if (currentInfo) {
-                currentInfo.program = currentVlcProgram;
-            }
-        } else if (!trimmed.startsWith('#')) {
-            // This is a stream URL
-            if (currentInfo) {
-                const groupTitle = currentInfo.groupTitle || currentGroup || 'Uncategorized';
-                // Generate a stable ID: use tvgId if present, otherwise hash name+group
-                const stableId = currentInfo.tvgId || generateStableId(currentInfo.name, groupTitle);
-
-                channels.push({
-                    ...currentInfo,
-                    id: stableId,
-                    url: trimmed,
-                    program: currentVlcProgram,
-                    groupTitle: groupTitle
-                });
-                currentInfo = null;
-                currentVlcProgram = null;
-            }
-        }
-    }
-
-    // Convert groups to array of objects
-    const groups = Array.from(groupsSet).map((name, index) => ({
-        id: `group_${index}`,
-        name,
-        channelCount: channels.filter(c => c.groupTitle === name).length
-    }));
-
+    const counts = new Map();
+    for (const c of channels) counts.set(c.groupTitle, (counts.get(c.groupTitle) || 0) + 1);
+    const groups = [...names].map((name, index) => ({ id: `group_${index}`, name, channelCount: counts.get(name) || 0 }));
     return { channels, groups };
 }
 
@@ -165,7 +123,7 @@ async function parse(input) {
  * @returns {Promise<{ channels: Array, groups: Array }>}
  */
 async function fetchAndParse(url) {
-    const response = await fetch(url);
+    const response = await fetchRepaired(url);
     if (!response.ok) {
         throw new Error(`Failed to fetch M3U: ${response.status} ${response.statusText}`);
     }
@@ -198,6 +156,7 @@ async function* parseStreaming(input, batchSize = 500) {
     let currentInfo = null;
     let currentGroup = null;
     let currentVlcProgram = null;
+    const allocateId = createIdAllocator();
     let batch = [];
 
     let lines;
@@ -235,11 +194,10 @@ async function* parseStreaming(input, batchSize = 500) {
         } else if (!trimmed.startsWith('#')) {
             if (currentInfo) {
                 const groupTitle = currentInfo.groupTitle || currentGroup || 'Uncategorized';
-                const stableId = currentInfo.tvgId || generateStableId(currentInfo.name, groupTitle);
 
                 batch.push({
                     ...currentInfo,
-                    id: stableId,
+                    id: allocateId(currentInfo, groupTitle),
                     url: trimmed,
                     program: currentVlcProgram,
                     groupTitle: groupTitle
@@ -272,7 +230,7 @@ async function* parseStreaming(input, batchSize = 500) {
  * @yields {{ channels: Array, groups: Set, isLast: boolean }}
  */
 async function* fetchAndParseStreaming(url, batchSize = 500) {
-    const response = await fetch(url);
+    const response = await fetchRepaired(url);
     if (!response.ok) {
         throw new Error(`Failed to fetch M3U: ${response.status} ${response.statusText}`);
     }
@@ -296,7 +254,7 @@ async function* fetchAndParseStreaming(url, batchSize = 500) {
  * @returns {Promise<number>} Number of entries
  */
 async function countEntries(url) {
-    const response = await fetch(url, {
+    const response = await fetchRepaired(url, {
         headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
         }
@@ -330,5 +288,5 @@ async function countEntries(url) {
     });
 }
 
-module.exports = { parse, parseExtinf, fetchAndParse, parseStreaming, fetchAndParseStreaming, countEntries };
+module.exports = { parse, createIdAllocator, parseExtinf, fetchAndParse, parseStreaming, fetchAndParseStreaming, countEntries };
 

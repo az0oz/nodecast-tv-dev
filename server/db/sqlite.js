@@ -21,6 +21,7 @@ function getDb() {
         // Optimize performance
         db.pragma('journal_mode = WAL');
         db.pragma('synchronous = NORMAL');
+        db.pragma('journal_size_limit = 67108864'); // don't keep a huge -wal file after a big sync
         initSchema();
     }
     return db;
@@ -161,7 +162,41 @@ function initSchema() {
         // Column already exists, ignore
     }
 
+    migrateIds();
+
+    // Indexes for the slow queries: guide by source and time, "recently added", hidden items
+    db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_epg_source_time ON epg_programs(source_id, end_time);
+        CREATE INDEX IF NOT EXISTS idx_items_type_added ON playlist_items(type, added_at);
+        CREATE INDEX IF NOT EXISTS idx_items_hidden ON playlist_items(source_id, type) WHERE is_hidden = 1;
+    `);
+
     console.log('[SQLite] Schema initialized');
+}
+
+/**
+ * v1: row IDs include the type ("2:123" -> "2:series:123"). Providers number channels, movies and
+ * series separately, so with the old IDs a series could overwrite the channel with the same number.
+ */
+function migrateIds() {
+    if (db.pragma('user_version', { simple: true }) >= 1) return;
+    db.transaction(() => {
+        db.exec(`
+            UPDATE playlist_items SET id = source_id || ':' || type || ':' || item_id
+                WHERE type IN ('live', 'movie', 'series') AND id = source_id || ':' || item_id;
+            UPDATE categories SET id = source_id || ':' || type || ':' || category_id
+                WHERE id = source_id || ':' || category_id;
+            UPDATE watch_history SET id = user_id || ':' || COALESCE(source_id, 0) || ':' || item_type || ':' || item_id
+                WHERE id = user_id || ':' || item_id;
+        `);
+        db.pragma('user_version = 1');
+    })();
+}
+
+/** Close the database cleanly on shutdown. */
+function closeDb() {
+    if (db?.open) db.close();
+    db = null;
 }
 
 // ============================================================
@@ -255,6 +290,7 @@ const userSettings = {
 
 module.exports = {
     getDb,
+    closeDb,
     initSchema,
     favorites,
     userSettings

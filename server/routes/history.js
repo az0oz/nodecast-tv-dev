@@ -14,7 +14,7 @@ router.get('/', (req, res) => {
     try {
         const db = getDb();
         const userId = req.user.id;
-        const limit = parseInt(req.query.limit) || 20;
+        const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 200);
 
         const rows = db.prepare(`
             SELECT * FROM watch_history 
@@ -49,7 +49,8 @@ router.post('/', (req, res) => {
             return res.status(400).json({ error: 'Missing required fields (id, type)' });
         }
 
-        const compositeId = `${userId}:${id}`;
+        // Sources, movies and episodes number their items separately
+        const compositeId = `${userId}:${Number(sourceId) || 0}:${type}:${id}`;
         const timestamp = Date.now();
 
         const stmt = db.prepare(`
@@ -91,12 +92,9 @@ router.delete('/:itemId', (req, res) => {
     try {
         const db = getDb();
         const userId = req.user.id;
-        const itemId = req.params.itemId;
-
-        const compositeId = `${userId}:${itemId}`;
-
-        const stmt = db.prepare('DELETE FROM watch_history WHERE id = ? AND user_id = ?');
-        const result = stmt.run(compositeId, userId);
+        const sourceId = Number(req.query.sourceId) || null;
+        const result = db.prepare('DELETE FROM watch_history WHERE user_id = ? AND item_id = ? AND source_id IS COALESCE(?, source_id)')
+            .run(userId, req.params.itemId, sourceId);
 
         if (result.changes === 0) {
             return res.status(404).json({ error: 'Item not found in history' });
