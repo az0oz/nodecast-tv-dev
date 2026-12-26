@@ -556,5 +556,11 @@
   "show_them": "Show them",
   "ask_admin_to_show_channels": "Ask an admin to show them in Settings → Content.",
   "stream_limit_reached": "stream limit reached",
-  "episodes_total": "Episodes: {{n}}"
+  "episodes_total": "Episodes: {{n}}",
+  "desktop_require_sign_in": "Require sign-in on this PC",
+  "desktop_require_sign_in_hint": "When off, the app opens without a username or password",
+  "desktop_other_devices": "Login for phones and other PCs",
+  "desktop_password_set": "They sign in with this username and password",
+  "desktop_password_missing": "No password set: other devices cannot sign in",
+  "desktop_set_password_first": "Set a password first"
 }

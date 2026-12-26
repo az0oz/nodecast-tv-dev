@@ -9,7 +9,7 @@ test('browser startup uses its cookie without requiring a stored token and migra
     for (const legacy of [false, true]) {
         const storage = new Map(legacy ? [['authToken', 'old-token']] : []);
         const requests = [], redirects = [];
-        const context = vm.createContext({ console: { error() {} },
+        const context = vm.createContext({ console: { error() {} }, DesktopAccess: require('./helpers/client').clientModule('components/DesktopAccess.js').DesktopAccess,
             window: { location: { replace: url => redirects.push(url) } },
             document: { addEventListener() {}, querySelector: () => null },
             localStorage: { getItem: key => storage.get(key), removeItem: key => storage.delete(key) },

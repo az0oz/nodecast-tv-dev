@@ -4,11 +4,13 @@
  * Runs the normal nodecast server inside the app and shows the web UI in a window.
  * - Data (sources, users, databases) lives in %APPDATA%\nodecast-tv\data.
  * - The server listens on the whole network (port 3000 when free), so TVs can cast
- *   from it and phones can connect to it, exactly like the server version.
+ *   from it. This window needs no sign-in (server/services/desktopAccess.js); phones and other
+ *   PCs sign in, exactly like the server version.
  * - Closing the window keeps nodecast running in the tray; "Quit" in the tray stops it.
  */
-const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, screen } = require('electron');
+const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, safeStorage, screen, session } = require('electron');
 const childProcess = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
@@ -76,6 +78,12 @@ async function startServer(dataDir) {
     process.env.NODECAST_CACHE_DIR = path.join(app.getPath('userData'), 'transcode-cache');
     process.chdir(app.getPath('userData'));
 
+    const access = require(path.join(ROOT, 'server', 'services', 'desktopAccess.js'));
+    const desktopKey = crypto.randomBytes(32).toString('hex');
+    access.enable(desktopKey);
+    await access.ensureOwner();
+    await protectProviderLogins();
+
     const { server } = require(path.join(ROOT, 'server', 'index.js'));
     // Wait on this server's own events: another program on the same port must not count
     await new Promise((resolve, reject) => {
@@ -86,8 +94,31 @@ async function startServer(dataDir) {
 
     const url = `http://127.0.0.1:${server.address().port}`;
     await waitForServer(url, 60000);
+    // Only this app's window sends the key, and only to its own server
+    session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`${url}/*`] }, ({ requestHeaders }, callback) => {
+        callback({ requestHeaders: { ...requestHeaders, [access.HEADER]: desktopKey } });
+    });
     console.log(`[desktop] nodecast ready at ${url} (data: ${dataDir})`);
     return url;
+}
+
+/** Encrypts the stored provider logins with the Windows account (DPAPI). */
+async function protectProviderLogins() {
+    try {
+        if (!safeStorage.isEncryptionAvailable()) throw new Error('not available');
+        await require(path.join(ROOT, 'server', 'db.js')).protectSecrets({
+            encrypt: (text) => safeStorage.encryptString(text).toString('base64'),
+            decrypt: (text) => safeStorage.decryptString(Buffer.from(text, 'base64'))
+        });
+    } catch (err) {
+        console.warn('[desktop] provider logins are not encrypted:', err.message);
+    }
+}
+
+/** The normal browser doesn't have the window's key: it gets a one-time link instead. */
+function openInDefaultBrowser() {
+    const { createTicket } = require(path.join(ROOT, 'server', 'services', 'desktopAccess.js'));
+    shell.openExternal(`${serverUrl}/api/auth/desktop-open?ticket=${createTicket()}`);
 }
 
 /** Port 3000 when free (stable address for phones and TVs), otherwise any free port. */
@@ -255,7 +286,7 @@ function createTray() {
     tray.setToolTip('nodecast-tv');
     tray.setContextMenu(Menu.buildFromTemplate([
         { label: s.open, click: showWindow },
-        { label: s.openInBrowser, click: () => shell.openExternal(serverUrl) },
+        { label: s.openInBrowser, click: openInDefaultBrowser },
         { type: 'separator' },
         { label: s.quit, click: quit }
     ]));

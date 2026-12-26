@@ -374,8 +374,15 @@ async function configureOidcStrategy(findUserByOidcId, findUserByEmail, createUs
 /**
  * Middleware: Require authentication using Passport JWT
  */
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
     if (req.authenticatedUser) { req.user = req.authenticatedUser; return next(); }
+    const desktop = require('./services/desktopAccess');
+    if (desktop.isDesktopWindow(req)) {
+        try {
+            const owner = await desktop.automaticUser();
+            if (owner) { req.user = req.authenticatedUser = owner; return next(); }
+        } catch (error) { return next(error); }
+    }
     passport.authenticate('jwt', { session: false }, (error, user) => {
         if (error) return next(error);
         if (!user) return res.status(401).json({ error: 'Authentication required' });

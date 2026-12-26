@@ -5,6 +5,7 @@
 import { API } from '../core/api.js';
 import { dateLocale, t, timeAgo } from '../core/i18n.js';
 import { escapeHtml } from '../utils/html.js';
+import { DesktopAccess } from '../components/DesktopAccess.js';
 
 export class SettingsPage {
     constructor(app) {
@@ -554,7 +555,7 @@ export class SettingsPage {
 
     async show() {
         // Show users tab for admin
-        if (this.app.currentUser && this.app.currentUser.role === 'admin') {
+        if (DesktopAccess.showsUsersTab(this.app.currentUser)) {
             const usersTab = document.getElementById('users-tab');
             if (usersTab) {
                 usersTab.style.display = 'block';

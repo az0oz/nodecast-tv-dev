@@ -13,7 +13,7 @@ const zlib = require('zlib');
 const { fetchRepaired } = require('../services/streamRedirect');
 
 /** Provider logins are for admins; other users only need what playback uses. */
-function visibleTo(user, source) {
+function visibleTo(user, { sealed, ...source }) { // eslint-disable-line no-unused-vars
     if (user?.role === 'admin') return source;
     const { url, username, password, ...rest } = source; // eslint-disable-line no-unused-vars
     return rest;

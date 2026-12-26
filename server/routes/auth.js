@@ -5,6 +5,7 @@ const db = require('../db');
 const auth = require('../auth');
 const { requestLimit } = require('../services/requestLimits');
 const authTokens = require('../services/authTokens');
+const desktop = require('../services/desktopAccess');
 const loginLimit = requestLimit(20);
 
 // Bounds TOTP/recovery-code guessing per client, on top of the login limit
@@ -504,12 +505,53 @@ router.get('/me', auth.requireAuth, async (req, res) => {
         res.json({
             id: user.id,
             username: user.username,
-            role: user.role
+            role: user.role,
+            ...(desktop.isDesktopWindow(req) ? { desktop: await desktop.status(user.id) } : {})
         });
     } catch (err) {
         console.error('Error in /me:', err);
         res.status(500).json({ error: 'Server error' });
     }
+});
+
+/**
+ * Desktop app window only: turn sign-in on or off, and set the login other devices use
+ * PUT /api/auth/desktop { requireSignIn?, username?, password? }
+ */
+router.put('/desktop', auth.requireAuth, auth.requireAdmin, async (req, res) => {
+    if (!desktop.isDesktopWindow(req)) return res.status(403).json({ error: 'Only available in the desktop app' });
+    const { requireSignIn, username, password } = req.body || {};
+    const updates = {};
+    if (username) updates.username = username;
+    if (password) {
+        if (typeof password !== 'string' || password.length < 6 || Buffer.byteLength(password) > 72) {
+            return res.status(400).json({ error: 'Password must be at least 6 characters' });
+        }
+        updates.passwordHash = await auth.hashPassword(password);
+    }
+    // Without a password nobody could sign in any more
+    if (requireSignIn === true && !password && !(await desktop.status(req.user.id)).hasPassword) {
+        return res.status(400).json({ error: 'Set a password first' });
+    }
+    if (Object.keys(updates).length) {
+        try {
+            await db.users.update(req.user.id, updates);
+        } catch (err) {
+            return res.status(400).json({ error: err.message });
+        }
+    }
+    if (typeof requireSignIn === 'boolean') {
+        await db.settings.update({ desktopRequireSignIn: requireSignIn, desktopOwnerId: req.user.id });
+    }
+    const user = await db.users.getById(req.user.id);
+    res.json({ username: user.username, ...await desktop.status(user.id) });
+});
+
+/** "Open in browser" from the desktop app's tray: a one-time link that signs that browser in. */
+router.get('/desktop-open', async (req, res) => {
+    const owner = desktop.useTicket(String(req.query.ticket || '')) ? await desktop.automaticUser() : null;
+    if (owner) auth.setAuthCookie(req, res, auth.generateToken(await db.users.getById(owner.id)));
+    res.redirect('/');
 });
 
 /**

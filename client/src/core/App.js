@@ -10,6 +10,7 @@ import { GlobalSearch } from '../components/GlobalSearch.js';
 import { MetadataEnhancer } from '../components/MetadataEnhancer.js';
 import { MiniPlayer } from '../components/MiniPlayer.js';
 import { Parental } from '../components/Parental.js';
+import { DesktopAccess } from '../components/DesktopAccess.js';
 import { Reminders } from '../components/Reminders.js';
 import { SourceManager } from '../components/SourceManager.js';
 import { GuidePage } from '../pages/GuidePage.js';
@@ -58,6 +59,7 @@ export class App {
         if (!await this.checkAuth()) return;
         const appearanceReady = Appearance.init();
         Parental.install(this, appearanceReady);
+        DesktopAccess.renderSettings(this.currentUser);
         Reminders.start();
         MiniPlayer.init(this);
         if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -223,7 +225,7 @@ export class App {
             }
 
             // Add logout button to navbar
-            this.addLogoutButton();
+            if (!DesktopAccess.isAutomatic(this.currentUser)) this.addLogoutButton();
             return true;
 
         } catch (err) {

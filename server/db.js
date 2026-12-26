@@ -23,6 +23,47 @@ function getEmptyDb() {
   };
 }
 
+// Provider logins are encrypted on disk when a cipher is set (the desktop app uses Windows' own
+// protection, tied to the user's account). In memory they are always readable.
+const SECRET_FIELDS = ['url', 'username', 'password'];
+const SEALED = 'enc:v1:';
+let secretCipher = null;
+
+function openSource(source) {
+  const opened = { ...source };
+  for (const field of SECRET_FIELDS) {
+    const value = source[field];
+    if (typeof value !== 'string' || !value.startsWith(SEALED)) continue;
+    try {
+      if (!secretCipher) throw new Error('no key');
+      opened[field] = secretCipher.decrypt(value.slice(SEALED.length));
+    } catch {
+      // Copied from another PC or account: ask for it again, but never overwrite what is stored
+      opened[field] = '';
+      opened.sealed = { ...opened.sealed, [field]: value };
+    }
+  }
+  return opened;
+}
+
+function sealSource({ sealed, ...source }) {
+  const stored = { ...source };
+  for (const field of SECRET_FIELDS) {
+    const value = source[field];
+    if (!value && sealed?.[field]) stored[field] = sealed[field];
+    else if (value && typeof value === 'string' && secretCipher) stored[field] = SEALED + secretCipher.encrypt(value);
+  }
+  return stored;
+}
+
+/** cipher: { encrypt(text) -> string, decrypt(string) -> text }. Encrypts what is already stored. */
+async function protectSecrets(cipher) {
+  const sample = 'nodecast ✓';
+  if (cipher.decrypt(cipher.encrypt(sample)) !== sample) throw new Error('Encryption check failed');
+  secretCipher = cipher;
+  await mutateDb((db, markChanged) => { if (db.sources.length) markChanged(); });
+}
+
 // Writes use this strict reader so a damaged or temporarily unreadable file
 // cannot be replaced with an empty database after an apparently successful edit.
 async function readDbForMutation() {
@@ -43,7 +84,7 @@ async function readDbForMutation() {
     }
     return {
       ...data,
-      sources: data.sources || [],
+      sources: (data.sources || []).map(openSource),
       hiddenItems: data.hiddenItems || [],
       favorites: data.favorites || [],
       settings: data.settings || getDefaultSettings(),
@@ -120,7 +161,7 @@ const tmpPath = dbPath + '.tmp';
 
 async function writeDb(data) {
   try {
-    const jsonString = JSON.stringify(data, null, 2);
+    const jsonString = JSON.stringify({ ...data, sources: (data.sources || []).map(sealSource) }, null, 2);
     // Rename keeps readers from observing a partially written JSON file.
     await fs.writeFile(tmpPath, jsonString);
     // Windows can briefly lock the destination while another request reads it.
@@ -589,4 +630,4 @@ const users = {
   }
 };
 
-module.exports = { loadDb, saveDb, checkHealth: readDbForMutation, sources, hiddenItems, favorites, settings, users, getDefaultSettings, getUserAgent, USER_AGENT_PRESETS };
+module.exports = { loadDb, saveDb, checkHealth: readDbForMutation, protectSecrets, sources, hiddenItems, favorites, settings, users, getDefaultSettings, getUserAgent, USER_AGENT_PRESETS };

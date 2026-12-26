@@ -560,5 +560,11 @@
   "show_them": "إظهارها",
   "ask_admin_to_show_channels": "اطلب من المسؤول إظهارها من الإعدادات ← المحتوى.",
   "stream_limit_reached": "بلغ الحد الأقصى للبث",
-  "episodes_total": "عدد الحلقات: {{n}}"
+  "episodes_total": "عدد الحلقات: {{n}}",
+  "desktop_require_sign_in": "طلب تسجيل الدخول على هذا الكمبيوتر",
+  "desktop_require_sign_in_hint": "عند الإيقاف، يُفتح التطبيق دون اسم مستخدم أو كلمة مرور",
+  "desktop_other_devices": "بيانات الدخول للهواتف والأجهزة الأخرى",
+  "desktop_password_set": "يسجّلون الدخول باسم المستخدم وكلمة المرور هذه",
+  "desktop_password_missing": "لم تُضبط كلمة مرور: لا يمكن للأجهزة الأخرى تسجيل الدخول",
+  "desktop_set_password_first": "اضبط كلمة مرور أولًا"
 }
