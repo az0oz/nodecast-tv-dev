@@ -244,7 +244,8 @@ app.use((err, req, res, next) => {
     res.status(500).json({ error: 'Internal server error' });
 });
 
-const server = app.listen(PORT, async () => {
+const server = require('node:http').createServer(app);
+server.once('listening', async () => {
     console.log(`NodeCast TV server running on http://localhost:${server.address().port}`);
 
     // Finish SSO discovery before announcing readiness. Local login remains available on failure.
@@ -274,5 +275,15 @@ const server = app.listen(PORT, async () => {
     }, 5000);
 });
 
-// The desktop app waits on this server's own 'listening'/'error' events
+require('./services/ports').listenWithFallback(server, Number(PORT), {
+    fixed: !!process.env.PORT && !process.versions.electron,
+    onFail: (err) => {
+        console.error(err.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Close the other program or set another PORT.` : `Server could not start: ${err.message}`);
+        if (process.versions.electron) server.emit('start-failed', err);
+        else process.exit(1);
+    }
+});
+server.listen(PORT);
+
+// The desktop app waits on this server's own 'listening'/'start-failed' events
 module.exports = { app, server };

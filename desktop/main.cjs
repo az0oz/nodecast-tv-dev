@@ -3,7 +3,7 @@
  *
  * Runs the normal nodecast server inside the app and shows the web UI in a window.
  * - Data (sources, users, databases) lives in %APPDATA%\nodecast-tv\data.
- * - The server listens on the whole network (port 3000 when free), so TVs can cast
+ * - The server listens on the whole network (port 3000, or the next free one), so TVs can cast
  *   from it. This window needs no sign-in (server/services/desktopAccess.js); phones and other
  *   PCs sign in, exactly like the server version.
  * - Closing the window keeps nodecast running in the tray; "Quit" in the tray stops it.
@@ -12,9 +12,9 @@ const { app, BrowserWindow, Menu, Tray, dialog, shell, nativeImage, safeStorage,
 const childProcess = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
-const net = require('net');
 const path = require('path');
 const { desktopStrings } = require('./strings.cjs');
+const { becomeOnlyInstance } = require('./instance.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const PREFERRED_PORT = 3000;
@@ -26,20 +26,24 @@ let quitting = false;
 let serverUrl = null;
 
 // ---------------------------------------------------------------------------
-// One app at a time: a second launch focuses the running one.
+// One app at a time (see instance.cjs): a second launch shows the running one, or replaces
+// it when it is another version or stuck.
 // ---------------------------------------------------------------------------
-if (!app.requestSingleInstanceLock()) {
-    app.quit();
-} else {
-    app.on('second-instance', () => showWindow());
-    start();
-}
+app.setAppUserModelId('tv.nodecast.desktop');
+// Channels start playing without a click, as in the browser version after login
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+becomeOnlyInstance({
+    app,
+    stateFile: path.join(app.getPath('userData'), 'instance.json'),
+    // Packed, ffmpeg runs from the app's own unpacked folder
+    dir: ROOT.replace(/app\.asar$/, 'app.asar.unpacked'),
+    version: app.getVersion(),
+    onShow: () => showWindow(),
+    onReplaced: () => quit()
+}).then(first => first ? start() : app.exit());
 
 function start() {
-    app.setAppUserModelId('tv.nodecast.desktop');
-    // Channels start playing without a click, as in the browser version after login
-    app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-
     const userData = app.getPath('userData');
     const logFile = setupLogging(path.join(userData, 'logs'));
     trackChildProcesses();
@@ -71,7 +75,8 @@ function start() {
 // Server
 // ---------------------------------------------------------------------------
 async function startServer(dataDir) {
-    const port = await firstFreePort(PREFERRED_PORT);
+    const port = await require(path.join(ROOT, 'server', 'services', 'ports.js')).firstFreePort(PREFERRED_PORT);
+    if (port !== PREFERRED_PORT) console.warn(`[desktop] port ${PREFERRED_PORT} is used by another program, using ${port || 'any free port'}`);
     process.env.PORT = String(port);
     process.env.NODECAST_DATA_DIR = dataDir;
     // Temporary transcode files go next to the data, never into Program Files
@@ -89,7 +94,7 @@ async function startServer(dataDir) {
     await new Promise((resolve, reject) => {
         if (server.listening) return resolve();
         server.once('listening', resolve);
-        server.once('error', reject);
+        server.once('start-failed', reject);
     });
 
     const url = `http://127.0.0.1:${server.address().port}`;
@@ -119,19 +124,6 @@ async function protectProviderLogins() {
 function openInDefaultBrowser() {
     const { createTicket } = require(path.join(ROOT, 'server', 'services', 'desktopAccess.js'));
     shell.openExternal(`${serverUrl}/api/auth/desktop-open?ticket=${createTicket()}`);
-}
-
-/** Port 3000 when free (stable address for phones and TVs), otherwise any free port. */
-function firstFreePort(preferred) {
-    const tryPort = (port) => new Promise((resolve) => {
-        const probe = net.createServer().once('error', () => resolve(null)).once('listening', () => {
-            const free = probe.address().port;
-            probe.close(() => resolve(free));
-        });
-        // no host: same dual-stack (IPv4 + IPv6) binding the server uses
-        probe.listen(port);
-    });
-    return tryPort(preferred).then(port => port ?? tryPort(0));
 }
 
 async function waitForServer(url, timeoutMs) {
